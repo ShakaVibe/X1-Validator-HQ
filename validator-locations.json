@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-11-29T07:43:11.040Z",
-  "totalNodes": 326,
-  "totalLocations": 321,
+  "lastUpdated": "2026-11-29T10:17:43.138Z",
+  "totalNodes": 325,
+  "totalLocations": 320,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -688,13 +688,6 @@
       "city": "Helsinki",
       "lat": 60.1719,
       "lon": 24.9347
-    },
-    "149.50.110.139": {
-      "country": "Poland",
-      "countryCode": "PL",
-      "city": "Warsaw",
-      "lat": 52.2299,
-      "lon": 21.0093
     },
     "66.45.239.62": {
       "country": "United States",
@@ -2278,7 +2271,7 @@
     },
     "PL": {
       "name": "Poland",
-      "count": 46
+      "count": 45
     },
     "NL": {
       "name": "The Netherlands",
