@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-03T00:03:13.090Z",
+  "lastUpdated": "2026-12-03T02:03:20.442Z",
   "totalNodes": 331,
-  "totalLocations": 327,
+  "totalLocations": 326,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -828,13 +828,6 @@
       "city": "Secaucus",
       "lat": 40.7862,
       "lon": -74.0743
-    },
-    "45.94.82.42": {
-      "country": "The Netherlands",
-      "countryCode": "NL",
-      "city": "Amsterdam",
-      "lat": 52.3676,
-      "lon": 4.90414
     },
     "37.187.143.41": {
       "country": "France",
@@ -2296,43 +2289,43 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 141
-    },
-    "PL": {
-      "name": "Poland",
-      "count": 47
-    },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
-    "FR": {
-      "name": "France",
-      "count": 20
+      "count": 142
     },
     "DE": {
       "name": "Germany",
       "count": 28
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 14
-    },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
-    },
-    "GB": {
-      "name": "United Kingdom",
-      "count": 3
+    "FI": {
+      "name": "Finland",
+      "count": 52
     },
     "CA": {
       "name": "Canada",
       "count": 15
     },
+    "FR": {
+      "name": "France",
+      "count": 20
+    },
+    "PL": {
+      "name": "Poland",
+      "count": 47
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 13
+    },
+    "GB": {
+      "name": "United Kingdom",
+      "count": 3
+    },
     "KE": {
       "name": "Kenya",
       "count": 7
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
