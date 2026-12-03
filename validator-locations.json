@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-03T06:03:11.118Z",
+  "lastUpdated": "2026-12-03T08:03:25.973Z",
   "totalNodes": 330,
   "totalLocations": 325,
   "locations": {
@@ -58,13 +58,6 @@
       "city": "Manchester",
       "lat": 53.4809,
       "lon": -2.2374
-    },
-    "74.50.94.66": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Englewood Cliffs",
-      "lat": 40.8854,
-      "lon": -73.9524
     },
     "69.164.250.102": {
       "country": "United States",
@@ -850,13 +843,6 @@
       "lat": 51.5081,
       "lon": -0.1278
     },
-    "45.131.114.66": {
-      "country": "The Netherlands",
-      "countryCode": "NL",
-      "city": "Amsterdam",
-      "lat": 52.3676,
-      "lon": 4.90414
-    },
     "65.109.57.34": {
       "country": "Finland",
       "countryCode": "FI",
@@ -884,13 +870,6 @@
       "city": "Wroclaw",
       "lat": 51.098,
       "lon": 17.0321
-    },
-    "45.131.114.74": {
-      "country": "The Netherlands",
-      "countryCode": "NL",
-      "city": "Amsterdam",
-      "lat": 52.3676,
-      "lon": 4.90414
     },
     "149.56.241.74": {
       "country": "Canada",
@@ -2277,32 +2256,61 @@
       "city": "Atlanta",
       "lat": 33.7489,
       "lon": -84.3879
+    },
+    "80.47.3.119": {
+      "country": "Poland",
+      "countryCode": "PL",
+      "city": "Warsaw",
+      "lat": 52.1783,
+      "lon": 21.0602
+    },
+    "176.31.225.38": {
+      "country": "France",
+      "countryCode": "FR",
+      "city": "Roubaix",
+      "lat": 50.6924,
+      "lon": 3.20113
+    },
+    "176.31.226.20": {
+      "country": "France",
+      "countryCode": "FR",
+      "city": "Roubaix",
+      "lat": 50.6924,
+      "lon": 3.20113
     }
   },
   "countries": {
+    "FR": {
+      "name": "France",
+      "count": 22
+    },
     "US": {
       "name": "United States",
-      "count": 141
+      "count": 140
     },
-    "PL": {
-      "name": "Poland",
-      "count": 47
+    "KE": {
+      "name": "Kenya",
+      "count": 7
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 15
     },
     "FI": {
       "name": "Finland",
       "count": 52
     },
-    "FR": {
-      "name": "France",
-      "count": 20
-    },
     "DE": {
       "name": "Germany",
       "count": 28
     },
+    "PL": {
+      "name": "Poland",
+      "count": 48
+    },
     "NL": {
       "name": "The Netherlands",
-      "count": 13
+      "count": 11
     },
     "SE": {
       "name": "Sweden",
@@ -2311,14 +2319,6 @@
     "GB": {
       "name": "United Kingdom",
       "count": 3
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 15
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     }
   }
 }
