@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-03T08:03:25.973Z",
-  "totalNodes": 330,
-  "totalLocations": 325,
+  "lastUpdated": "2026-12-03T10:03:13.545Z",
+  "totalNodes": 329,
+  "totalLocations": 324,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2159,13 +2159,6 @@
       "lat": 50.097,
       "lon": 8.63004
     },
-    "158.69.52.28": {
-      "country": "Canada",
-      "countryCode": "CA",
-      "city": "Montreal",
-      "lat": 45.5075,
-      "lon": -73.5887
-    },
     "69.169.101.205": {
       "country": "United States",
       "countryCode": "US",
@@ -2294,7 +2287,7 @@
     },
     "CA": {
       "name": "Canada",
-      "count": 15
+      "count": 14
     },
     "FI": {
       "name": "Finland",
