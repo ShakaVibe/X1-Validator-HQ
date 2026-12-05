@@ -239,3 +239,16 @@ Center is open, not when another tab is) and 10 min (delegLoad() re-reads the sn
 failing → the snapshot's own figures for its epoch, labelled "ep 465 snapshot", never next to a live rate.
 Against the code before the fix: 19 of 24 checks fail and the board reproduces the reported screen.
 `fleet-test.js` stubs `fetchEpochBlockProduction` (its RPC is blocked) and keeps covering the bar and table.
+
+**Self-hosted libraries (2026-12-05, audit #6/#25)** — `vendor/`, the CSP in `index.html`, the constants in `js/globe.js`:
+
+    node scripts/c2-tests/vendor-test.js "$PWD"
+
+Static: `vendor/README.md`'s SHA-256 and size column equals the files; every `<script src>` is local and each
+`integrity` attribute equals its file (a wrong one would make the browser refuse Chart.js / web3.js); the CSP's
+script-src is exactly `'self'` and names no CDN; `js/globe.js` points into `vendor/`. Browser, with every request
+to another host aborted and recorded: globe.gl, topojson-client and the world-atlas outlines (176 shapes) and
+Chart.js load from the local server, the WebGL globe builds (without WebGL: its notice, and the files are loaded
+through `loadGlobeLibrary` / `loadLandFeatures` anyway), a Chart.js 4.4.1 chart draws, no request to cdnjs / unpkg,
+0 CSP violations, 0 page errors. Against the code before: 12 of 22 checks fail. Since this change the other
+suites load the real Chart.js and (where the browser has WebGL) build the real globe offline too.

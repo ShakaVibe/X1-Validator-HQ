@@ -42,8 +42,11 @@
        ('unsafe-inline' in style-src stays: ~130 style="…" attributes.)
 
        Every allowed origin below was mapped from actual usage in this file:
-         script  : self + cdnjs (Chart.js) + unpkg (globe.gl + topojson-client,
-                   lazy-loaded for the validator globe)
+         script  : self only. Every library is served from vendor/ (Chart.js,
+                   @solana/web3.js, and globe.gl + topojson-client, which
+                   js/globe.js lazy-loads for the validator globe) — see
+                   vendor/README.md for versions, hashes and licenses. Never
+                   load a script from a CDN again (audit 2026-11-17 #6/#25).
          style   : self + Google Fonts + inline
          font    : self + Google Fonts (gstatic)
          img     : self + data: + any https host. Validator icons come from
@@ -52,8 +55,8 @@
                    code, so 'https:' here is low-risk; the meaningful protection
                    (no data exfiltration) is enforced by the tight connect-src.
          connect : self + X1 RPC (https + wss) + api.x1.xyz + api.xdex.xyz
-                   + ipwho.is
-                   + unpkg (world-atlas country outlines for the globe).
+                   + ipwho.is. (The globe's country outlines, world-atlas,
+                   are in vendor/ too.)
                    NOTE: wss://rpc.mainnet.x1.xyz is required — @solana/web3.js
                    opens a WebSocket to the RPC for signature/account
                    subscriptions (this is how confirmTransaction gets notified
@@ -68,14 +71,14 @@
          /*
            Content-Security-Policy: frame-ancestors 'self'
        If you add a new external resource, add its origin to the right line
-       or the browser will block it. -->
+       or the browser will block it — except scripts: those go into vendor/. -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
-    script-src 'self' https://cdnjs.cloudflare.com https://unpkg.com;
+    script-src 'self';
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src 'self' https://fonts.gstatic.com;
     img-src 'self' data: https:;
-    connect-src 'self' https://rpc.mainnet.x1.xyz wss://rpc.mainnet.x1.xyz https://api.x1.xyz https://api.xdex.xyz https://ipwho.is https://unpkg.com;
+    connect-src 'self' https://rpc.mainnet.x1.xyz wss://rpc.mainnet.x1.xyz https://api.x1.xyz https://api.xdex.xyz https://ipwho.is;
     object-src 'none';
     base-uri 'self';
     form-action 'self';
@@ -107,11 +110,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" data-async-css>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <!-- Validator globe: globe.gl (three.js) is lazy-loaded from unpkg by
+  <!-- Chart.js 4.4.1, self-hosted (upstream npm build, vendor/README.md). -->
+  <script defer src="vendor/chart.js-4.4.1.umd.js"
+          integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG"
+          crossorigin="anonymous"></script>
+  <!-- Validator globe: globe.gl (three.js) is lazy-loaded from vendor/ by
        loadGlobeLibrary() the first time the map initialises, so the ~1.9MB
        bundle never blocks first paint. Country outlines come from the
-       world-atlas TopoJSON (also unpkg). Both origins are already in the CSP. -->
+       world-atlas TopoJSON in vendor/ (js/globe.js constants). -->
   <!-- @solana/web3.js v1.98.4 — SELF-HOSTED + pinned with Subresource Integrity (SRI).
        This file is the verified npm package build (extracted from the official
        registry tarball). Hosting it yourself removes trust in any third-party CDN,

@@ -44,8 +44,8 @@
 >       "[bot] … is failing" issue. If the data check holds a file back for no good reason, set
 >       `DATA_GATE_OFF` to the rule id from the issue and fix the limit in the script.
 >    2. The live site shows no amber banner with the RPC up.
->    **Next in the audit's order:** #6/#25 host the third-party scripts ourselves (cdnjs, unpkg →
->    `script-src 'self'`), then #18 rent helper, then the rest of #28 (remove the stake-based
+>    **Next in the audit's order:** ~~#6/#25 host the third-party scripts ourselves~~ (done session 21b,
+>    2026-12-05: `vendor/`, `script-src 'self'`), then #18 rent helper, then the rest of #28 (remove the stake-based
 >    fallback and the clean-epoch filter from `js/apr.js` once the credits method has run for a
 >    while; `apr_check.py` can then be rewritten against `pv`). After that the "Month 2" block (§5).
 >    **Small things left open on purpose:** the geo bot has no data check; the bots still have one
@@ -177,7 +177,7 @@
 | **Repo** | https://github.com/ShakaVibe/X1-Validator-HQ (branch `main`) |
 | **Local copy** | `~/Desktop/X1VHQ` on Shaka's Mac |
 | **What it is** | Single-page dashboard + validator management tool for the X1 blockchain: Network, Validator Terminal, Validator Lookup, My Data Center (portfolio), Leaderboards, Compare, Calculators |
-| **Stack** | Static: `index.html` (3.3k lines of HTML) + `css/site.css` + 18 plain `js/*.js` files loaded with `<script src>` in a fixed order (split from one 39k-line file on 2026-09-16, no build step), vendored `@solana/web3.js`, GitHub Actions that commit data files hourly |
+| **Stack** | Static: `index.html` (3.3k lines of HTML) + `css/site.css` + 18 plain `js/*.js` files loaded with `<script src>` in a fixed order (split from one 39k-line file on 2026-09-16, no build step), every third-party script in `vendor/` (web3.js, Chart.js, globe.gl, topojson-client; CSP `script-src 'self'`), GitHub Actions that commit data files hourly |
 | **Owner** | Shaka (ShakaVibe) — (private) |
 | **Privacy** | This file is PUBLIC (repo and https://x1valhq.xyz/HANDOVER.md). Never write the owner's real name, email, Mac name or `/Users/...` paths into any file or commit. Git author must be `ShakaVibe <145924450+ShakaVibe@users.noreply.github.com>`. History was scrubbed with git-filter-repo on 2026-09-25 (49 commits re-authored; every commit ID from 2026-09-10 on changed, references in docs updated). |
 
@@ -278,7 +278,8 @@ scripts/c2-tests/run-all.js   ONE command for all of them (what CI runs); expect
 .github/workflows/ci.yml      CI on every human push: node --check, the three node suites, run-all.js (bot commits carry [skip ci])
 data/alerts-state.enc         bot subscriptions + last-seen state, AES-256-GCM (key = ALERTS_STATE_KEY secret)
 .github/workflows/alerts.yml  Telegram alerts bot loop (~5h45m, self-dispatching, backup cron every 2 h)
-vendor/solana-web3.js-1.98.4.iife.min.js
+vendor/                      every third-party file the page uses: web3.js, Chart.js, globe.gl, topojson-client, world-atlas
+                              (README.md there: npm source, SHA-256, licenses, how to upgrade; licenses/ = license texts)
 SCORING-DEPLOYMENT.md         design doc for the canonical scoring system (formula v2)
 CNAME / .nojekyll / _headers  Pages config
 ```
@@ -530,8 +531,8 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
 - [x] **Weeks 1–2** (session 18): #21 tests · #7 CI and data check before publishing · #14 failure issues close
       themselves · #22 Node 22, actions pinned — [ ] `TELEGRAM_CHAT_ID` (Shaka) · [ ] #10 stale-scores banner (optional)
 - [ ] **Weeks 2–4:** [x] #28 credits-based yield (closes #1 and #9; [ ] remove the stake-based fallback later) ·
-      [x] #12 RPC outage → snapshot mode (no second endpoint exists; bots unchanged) · [ ] #6/#25 vendor third-party
-      scripts, script-src 'self' · [ ] #18 rent helper
+      [x] #12 RPC outage → snapshot mode (no second endpoint exists; bots unchanged) · [x] #6/#25 vendor third-party
+      scripts, script-src 'self' (session 21b) · [ ] #18 rent helper
 - [ ] **Month 2:** #26 edge layer (headers #13, bot + scheduler #3, RPC cache, icon proxy #15) ·
       #27 data as a deploy artifact (closes #11, #17, #23) · #16 lazy ledger · #31 private ops docs
 - [ ] **Quarter:** #29 shared ES modules (#10, #19) · #20 dead code · local-validator transaction tests ·
@@ -2364,3 +2365,29 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
 - Lesson: a number on screen and the label next to it ("this epoch", "Epoch") must come from the same
   response. The Program snapshot describes the last completed epoch and is an hourly file — never combine it
   with a live reading, and never keep a copy of an hourly file for the life of a tab.
+
+### 2026-12-05 — Session 21b: audit #6/#25 — every script from `vendor/`, CSP `script-src 'self'`
+- Shaka: "you pick" → #6/#25. Inventory: Chart.js 4.4.1 from cdnjs (`<script defer>` with SRI), globe.gl 2.46.2 and
+  topojson-client 3.1.0 from unpkg (loaded by `js/globe.js` at runtime, no SRI) and world-atlas 2.0.2's
+  `countries-110m.json` from unpkg (`fetch`, connect-src). Google Fonts are style/font, left as they are.
+- Files: `npm pack` of each package, tarball SHA-512 = the registry's `dist.integrity` (all four, plus web3.js
+  1.98.4, whose vendored file turned out byte-identical to npm's `lib/index.iife.min.js`). The three unpkg files
+  are byte-identical to what unpkg served (hashed in the built-in pane, which can reach the CDNs; the cloud and
+  the Mac VM cannot). **Chart.js:** the site ran cdnjs's `chart.umd.min.js` (SRI `CQBW…`), which is cdnjs's own
+  re-minification of `chart.umd.js` without the license banner; cdnjs's `chart.umd.js` = npm's file (SHA-256
+  `74401d…`). Vendored the upstream build: same release, banner kept, own SRI (sha384) on the tag.
+- Changes: `vendor/` (4 files + `README.md` + `licenses/`), `index.html` (Chart.js tag, CSP `script-src 'self'`,
+  `https://unpkg.com` out of connect-src, the head comment), `js/globe.js` (three constants). No CDN URL is
+  left in `index.html`, `js/` or `css/`.
+- Tests: new `vendor-test.js` (22 checks: README hashes = files, integrity attributes = files, CSP, no CDN in
+  `js/`; in the browser with every other host aborted and recorded: globe.gl + topojson + 176 country shapes +
+  Chart.js from the local server, the WebGL globe builds (no-WebGL branch checked too), a Chart.js chart draws,
+  no request to a CDN, 0 CSP violations). 12 of 22 fail on the old code. The CSP walk passes with
+  `script-src 'self'` (control still refused).
+- **Side effect on the suites:** they now load the real Chart.js and, where the browser has WebGL, build the real
+  globe in software (the libraries used to be blocked offline). Run time at `--jobs 2`: 2 m → 3 m 15 s.
+  `stake-activation-test` failed its rent-fallback check under that load (3 rent calls instead of 1): a fixed
+  2.3 s sleep for the post-withdraw refresh (`fetchWithdrawModalData()` 2 s after success, own RPC round trip).
+  Now the test waits for that refresh to finish (wrapper counts completions). 0/3 → 3/3 under the same load;
+  then two full runs at `--jobs 2`: 22 of 22, no retry.
+- Lesson: a fixed sleep in a test is a guess about how busy the machine is; wait for the event instead.

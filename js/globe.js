@@ -22,9 +22,10 @@
     let validatorMap = null;          // globe.gl instance (name kept for legacy call sites)
     window.mapInitialized = false;
 
-    const GLOBE_LIB_URL      = 'https://unpkg.com/globe.gl@2.46.2/dist/globe.gl.min.js';
-    const TOPOJSON_LIB_URL   = 'https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js';
-    const WORLD_ATLAS_URL    = 'https://unpkg.com/world-atlas@2.0.2/countries-110m.json';
+    // Self-hosted (vendor/README.md: versions, hashes, licenses). The CSP allows scripts from 'self' only.
+    const GLOBE_LIB_URL      = 'vendor/globe.gl-2.46.2.min.js';
+    const TOPOJSON_LIB_URL   = 'vendor/topojson-client-3.1.0.min.js';
+    const WORLD_ATLAS_URL    = 'vendor/world-atlas-2.0.2-countries-110m.json';
     const GLOBE_HOME_VIEW    = { lat: 30, lng: -35, altitude: 2.0 };  // Atlantic view: US + Europe in frame
     const GLOBE_ROTATE_SPEED = 0.9;
     const GLOBE_AUTOROTATE_MS = 60 * 1000;   // spin for a minute after load, then rest                                  // OrbitControls.autoRotateSpeed (~65 s per revolution)
