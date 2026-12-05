@@ -91,7 +91,7 @@ async function fetchMock(url, init = {}) {
   if (u === 'https://rpc.test') {
     if (net.rpcDown) return json({ error: 'nope' }, 503);
     const { method } = JSON.parse(init.body);
-    if (method === 'getEpochInfo') return json({ result: { epoch: net.epoch, absoluteSlot: net.slot, slotIndex: net.slot - net.firstSlot } });
+    if (method === 'getEpochInfo') return json({ result: { epoch: net.epoch, absoluteSlot: net.slot, slotIndex: net.slot - net.firstSlot, slotsInEpoch: 216000 } });
     if (method === 'getVoteAccounts') {
       const row = (v, x) => ({ votePubkey: v, nodePubkey: x.node, commission: x.commission, lastVote: x.lastVote, activatedStake: x.stake });
       const current = [], delinquent = [];
@@ -99,10 +99,13 @@ async function fetchMock(url, init = {}) {
       return json({ result: { current, delinquent } });
     }
     if (method === 'getBlockProduction') {
-      const { range } = JSON.parse(init.body).params[0];
-      assert.ok(range && range.firstSlot === net.firstSlot && range.lastSlot === net.slot - 64, 'range must cover the settled part of the epoch: ' + JSON.stringify(range));
+      const cfg = JSON.parse(init.body).params[0] || {};
+      assert.strictEqual(cfg.commitment, 'finalized', 'block production must be read at finalized: ' + JSON.stringify(cfg));
+      assert.ok(!cfg.range && !cfg.identity, 'one call for the whole current epoch, all leaders: ' + JSON.stringify(cfg));
       net.bpCalls = (net.bpCalls || 0) + 1;
-      return json({ result: { value: { byIdentity: net.prod, range } } });
+      // the finalized bank trails the tip; right after a boundary it can still be in the previous epoch
+      const firstSlot = net.finalFirst != null ? net.finalFirst : net.firstSlot;
+      return json({ result: { value: { byIdentity: net.prod, range: { firstSlot, lastSlot: net.slot - 32 } } } });
     }
     throw new Error('unexpected rpc ' + method);
   }
@@ -251,7 +254,10 @@ async function test(name, fn) {
     advance(5 * MIN); await bot.tick(false);
     assert.strictEqual(sentTo(42).length, 1);
     assert.ok(lastSent(42).includes('skipped <b>1 leader slot</b>'), lastSent(42));
-    assert.ok(lastSent(42).includes('1 of 130 leader slots skipped (0.77%) · network avg 0.09%'), lastSent(42));
+    // cluster rate = the same response summed over every leader: (1 + 0 + 0) skipped of (130 + 40 + 0)
+    assert.deepStrictEqual(net.prod, { [N1]: [130, 129], [N2]: [40, 40], [N3]: [0, 0] });
+    assert.ok(lastSent(42).includes('Epoch 392 so far: 1 of 130 leader slots skipped (0.77%) · cluster 0.59%'), lastSent(42));
+    assert.ok(!lastSent(42).includes('0.09%'), 'not the Program snapshot rate of an older epoch');
     clearSent();
     net.prod[N1] = [140, 137];                     // +2
     advance(5 * MIN); await bot.tick(false);
@@ -271,15 +277,21 @@ async function test(name, fn) {
     advance(5 * MIN); await bot.tick(false);
     assert.ok(lastSent(42).includes('Epoch 393 so far: 1 of 12'), lastSent(42));
     clearSent();
-    // right after an epoch boundary (< 64 slots in) no block-production call is made and nothing alerts
-    net.epoch = 394; net.firstSlot = 82_512_000; net.slot = 82_512_010; net.prod[N1] = [3, 0];
-    const calls = net.bpCalls;
+    // right after an epoch boundary the finalized range can still be the previous epoch's: same
+    // numbers as before → nothing new, the counter is NOT reset, and nothing is called epoch 394
+    net.epoch = 394; net.firstSlot = 82_512_000; net.slot = 82_512_010; net.finalFirst = 82_296_000;
+    net.prod[N1] = [12, 11];
+    advance(35 * MIN); await bot.tick(false);
+    assert.strictEqual(tg.sent.length, 0, 'previous epoch, nothing new');
+    // finalized reaches epoch 394: counters restart; a clean start sends nothing
+    net.finalFirst = null; net.slot = 82_513_000; net.prod[N1] = [3, 3];
     advance(5 * MIN); await bot.tick(false);
-    assert.strictEqual(net.bpCalls, calls, 'no getBlockProduction inside the settle window');
-    assert.strictEqual(tg.sent.length, 0);
-    net.slot = 82_513_000; net.prod[N1] = [3, 3];
+    assert.strictEqual(tg.sent.length, 0, 'new epoch, no skips');
+    // a real skip in the new epoch is reported with the new epoch's numbers
+    net.prod[N1] = [4, 3];
     advance(5 * MIN); await bot.tick(false);
-    assert.strictEqual(tg.sent.length, 0);
+    assert.ok(lastSent(42).includes('Epoch 394 so far: 1 of 4 leader slots skipped (25%)'), lastSent(42));
+    clearSent();
   });
 
   await test('Delegation Program: new failing criterion, status flip, all criteria met again', async () => {

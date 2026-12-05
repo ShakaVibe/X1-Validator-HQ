@@ -28,8 +28,14 @@ const mk = (vote, name, extra) => Object.assign({ voteAccount: vote, nodePubkey:
 const VALIDATORS = [
   mk(V_OK,   'Zed_Healthy', {}),                                                   // z-name: must still sort by severity, not name
   mk(V_BAD,  'Bad_Node',    { isDelinquent: true, version: '3.1.14', performanceScore: 61.4, skipRate: null }),
-  mk(V_SKIP, 'Mid_Skipper', { skipRate: Number(deleg.cluster.skipRatePct) + 1.5 }),  // over the cluster rate, under the Program limit
+  mk(V_SKIP, 'Mid_Skipper', {}),                                                   // skips over the cluster rate, under the Program limit (PROD)
 ];
+// Leader-slot production the board reads (fetchEpochBlockProduction, core.js), stubbed: the RPC is
+// blocked here. Mid_Skipper 3 of 200 = 1.50 %; cluster (0 + 3 + 150) of 80,400 = 0.19 %. Bad_Node
+// (delinquent) has had no leader slot. The real call is covered by fleet-skip-test.js.
+const PROD = { epoch: 466, firstSlot: 98110112, lastSlot: 98192233, at: 0,
+  byIdentity: [['node-Zed_Healthy', [200, 200]], ['node-Mid_Skipper', [200, 197]], ['Filler', [80000, 79850]]],
+  cluster: { leaderSlots: 80400, produced: 80247, skipped: 153, ratePct: 153 / 80400 * 100 } };
 
 let fails = 0;
 const check = (ok, label, extra) => { console.log((ok ? '  ✓ ' : '  ✗ ') + label + (ok || extra === undefined ? '' : ' — ' + JSON.stringify(extra))); if (!ok) fails++; };
@@ -56,14 +62,16 @@ const check = (ok, label, extra) => { console.log((ok ? '  ✓ ' : '  ✗ ') + l
   // The RPC is blocked offline, so loadPortfolio() cannot build the validator
   // objects — hand fleetRender() the same shape it would get, after the
   // Delegation Program snapshot (same-origin, served) has loaded.
-  await page.evaluate(async (vals) => {
+  await page.evaluate(async ([vals, prod]) => {
     window.__lookups = []; window.lookupValidator = (v) => window.__lookups.push(v);
+    window.isSnapshotMode = () => false;
+    window.fetchEpochBlockProduction = async () => Object.assign({}, prod, { at: Date.now(), byIdentity: new Map(prod.byIdentity) });
     document.getElementById('emptyPortfolio').style.display = 'none';
     document.getElementById('portfolioResults').style.display = 'block';
     try { await window.delegLoad(); } catch (e) {}
     try { await window.RewardsLedger.load(); } catch (e) {}
     window.fleetRender(vals);
-  }, VALIDATORS);
+  }, [VALIDATORS, PROD]);
   await page.waitForTimeout(200);
 
   const s1 = await page.evaluate(() => {
@@ -104,7 +112,10 @@ const check = (ok, label, extra) => { console.log((ok ? '  ✓ ' : '  ✗ ') + l
   check(s2.hidden === false && /Hide/.test(s2.btn) && s2.ls === '1' && s2.open, 'Details opens the table, button → Hide, state remembered', s2);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
-  await page.evaluate(async (vals) => { const m = document.getElementById('disclaimerModal'); if (m) m.style.display = 'none'; window.__lookups = []; window.lookupValidator = (v) => window.__lookups.push(v); document.getElementById('emptyPortfolio').style.display = 'none'; document.getElementById('portfolioResults').style.display = 'block'; try { await window.delegLoad(); } catch (e) {} window.fleetRender(vals); }, VALIDATORS);
+  await page.evaluate(async ([vals, prod]) => { const m = document.getElementById('disclaimerModal'); if (m) m.style.display = 'none'; window.__lookups = []; window.lookupValidator = (v) => window.__lookups.push(v);
+    window.isSnapshotMode = () => false; window.fetchEpochBlockProduction = async () => Object.assign({}, prod, { at: Date.now(), byIdentity: new Map(prod.byIdentity) });   // the reload dropped the stubs
+    document.getElementById('emptyPortfolio').style.display = 'none'; document.getElementById('portfolioResults').style.display = 'block'; try { await window.delegLoad(); } catch (e) {} window.fleetRender(vals); }, [VALIDATORS, PROD]);
+  await page.waitForTimeout(100);
   check((await page.evaluate(() => document.getElementById('fleetBoard').hidden)) === false, 'reload keeps the table open');
 
   // Chip filter: Critical → one row; again → all

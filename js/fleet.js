@@ -8,10 +8,18 @@
     // Delegation Program status / criteria, vote credits, self-stake.
     // Data: the validator objects loadPortfolio() already fetched, the
     // Delegation Program snapshot (delegEvaluate / window.delegationConfig /
-    // window.delegationCluster) and the rewards ledger (RewardsLedger) —
-    // no network calls of its own.
+    // window.delegationCluster), the rewards ledger (RewardsLedger) and one
+    // network call of its own: fetchEpochBlockProduction() (core.js), the
+    // current epoch's leader-slot production for every validator, finalized.
+    // Skip count, slot count, skip rate, the cluster rate and the Epoch in the
+    // bar all come from that one response, so they always agree (until
+    // 2026-12-05 they mixed the card's live rate with the snapshot's slot
+    // count and cluster rate from an older epoch, and the bar showed the
+    // snapshot's epoch). Refreshed every LIVE_REFRESH_MS while My Data Center
+    // is open; the snapshot is re-read when it is 10 min old (delegation.js).
     // Globals used: Actions, escHtml, formatNumber, lookupValidator,
-    // delegEvaluate, delegLoad, RewardsLedger (all defined in earlier files).
+    // delegEvaluate, delegLoad, RewardsLedger, fetchEpochBlockProduction,
+    // blockProductionFor, isSnapshotMode, liveEpochNumber, currentEpochNumber, PowerSaver.
     // ═══════════════════════════════════════════════════════════════════════
     (function () {
       const LS_OPEN = 'x1FleetOpen';
@@ -20,6 +28,11 @@
       let _filter = 'all';                    // all | offline | issues
       let _open = readOpen();
       let _hooked = false;
+      let _prod = null;                       // fetchEpochBlockProduction() result: this epoch, finalized
+      let _prodState = 'idle';                // idle | loading | ok | failed
+      let _timer = null;
+      const LIVE_REFRESH_MS = 2 * 60 * 1000;  // while My Data Center is open
+      const PROD_KEEP_MS = 10 * 60 * 1000;    // a failed refresh keeps the last reading this long
 
       function readOpen() { try { return localStorage.getItem(LS_OPEN) === '1'; } catch (e) { return false; } }
       function writeOpen(v) { try { localStorage.setItem(LS_OPEN, v ? '1' : '0'); } catch (e) {} }
@@ -59,7 +72,6 @@
         const cl = window.delegationCluster || {};
         const minSelf = cfg.minSelfStake ? Number(cfg.minSelfStake) / 1e9 : DEFAULT_MIN_SELF;
         const minVer = cfg.minValidatorVersion || null;
-        const clusterSkip = cl.skipRatePct != null ? Number(cl.skipRatePct) : null;
         const tolerance = cfg.skipRateTolerancePct != null ? Number(cfg.skipRateTolerancePct) : 10;
 
         const dg = (typeof delegEvaluate === 'function') ? delegEvaluate(v.voteAccount) : null;
@@ -80,22 +92,36 @@
           if (ok === false) { verState = 'below'; add('crit', 'Version <b>' + esc(ver) + '</b> is below the Foundation minimum ' + esc(minVer) + ' — delegation at risk'); }
         }
 
-        // 3. Leader-slot skips this epoch (live rate when we have it, slots from the snapshot)
-        const liveSkip = (typeof v.skipRate === 'number' && isFinite(v.skipRate)) ? v.skipRate : null;
-        const snapSkip = e && e.sk != null ? Number(e.sk) : null;
-        const slots = e && e.ls != null ? Number(e.ls) : null;
-        const skip = liveSkip != null ? liveSkip : snapSkip;
-        const skipped = (slots && skip != null) ? Math.round(skip / 100 * slots) : null;
+        // 3. Leader-slot skips. Live: skipped, slots, rate and the cluster rate from ONE
+        //    finalized getBlockProduction response for the current epoch. RPC unavailable:
+        //    the Program snapshot's own figures, all for the snapshot's epoch, labelled so.
+        //    The two sources are never mixed.
+        let skip = null, skipped = null, slots = null, skipEpoch = null, skipSrc = null, clusterSkip = null;
+        const bp = (_prod && typeof blockProductionFor === 'function') ? blockProductionFor(_prod, v.nodePubkey) : null;
+        if (bp) {
+          skipSrc = 'live'; skipEpoch = bp.epoch;
+          slots = bp.leaderSlots; skipped = bp.skipped; skip = bp.ratePct;
+          clusterSkip = _prod.cluster.ratePct;
+        } else if (_prodState === 'failed') {
+          if (e && e.ls != null && e.sk != null) {
+            skipSrc = 'snapshot'; skipEpoch = e.ep != null ? e.ep : (cl.epoch != null ? cl.epoch : null);
+            slots = Number(e.ls) || 0;
+            skip = slots > 0 ? Number(e.sk) : null;
+            skipped = slots > 0 ? Math.round(Number(e.sk) * slots / 100) : 0;   // the Program's rate × its own slot count
+            clusterSkip = cl.skipRatePct != null ? Number(cl.skipRatePct) : null;
+          }
+        } else if (_prodState === 'loading' || _prodState === 'idle') skipSrc = 'loading';
         let skipState = 'ok';
         if (skip != null && skip > 0) {
           const limit = clusterSkip != null ? clusterSkip + tolerance : null;
+          const when = skipSrc === 'snapshot' ? 'in epoch ' + esc(skipEpoch) + ' (Program snapshot)' : 'this epoch';
+          const count = '<b>' + skipped + ' of ' + slots + '</b> leader slots';
           if (limit != null && skip > limit) {
             skipState = 'crit';
-            add('crit', 'Skip rate <b>' + pct(skip) + '</b> is over the Delegation Program limit (' + pct(limit) + ')');
+            add('crit', 'Skip rate <b>' + pct(skip) + '</b> ' + when + ' (' + skipped + ' of ' + slots + ' slots) is over the Delegation Program limit (' + pct(limit) + ')');
           } else if (clusterSkip == null || skip > clusterSkip) {
             skipState = 'warn';
-            const what = (skipped != null && slots) ? '<b>' + skipped + ' of ' + slots + '</b> leader slots' : 'leader slots';
-            add('warn', 'Skipped ' + what + ' this epoch (' + pct(skip) + (clusterSkip != null ? ' · cluster ' + pct(clusterSkip) : '') + ')');
+            add('warn', 'Skipped ' + count + ' ' + when + ' (' + pct(skip) + (clusterSkip != null ? ' · cluster ' + pct(clusterSkip) : '') + ')');
           }
         }
 
@@ -143,7 +169,7 @@
         return {
           vote: v.voteAccount, name: v.name || v.voteAccount.slice(0, 8) + '…', iconUrl: v.iconUrl || '',
           sev, issues, delinquent,
-          score, skip, skipped, slots, skipState, liveSkip: liveSkip != null,
+          score, skip, skipped, slots, skipState, skipSrc, skipEpoch, clusterSkip,
           ver, verState, minVer,
           delegStatus, delegText, delegated, unmet,
           self, selfState, minSelf,
@@ -196,7 +222,14 @@
         const n = rows.length, ok = rows.filter(r => r.sev === 'ok').length;
         const offline = rows.filter(isOffline).length, issues = rows.filter(isIssue).length;
         const cls = rows.some(r => r.sev === 'crit') ? 'has-crit' : rows.some(r => r.sev === 'warn') ? 'has-warn' : '';
-        const cl = window.delegationCluster || {};
+        // The live epoch: the one the skip numbers belong to, else the page's own getEpochInfo
+        // (re-synced every 90 s by network-live.js), else the last epoch the page knows of.
+        const baseEpoch = typeof liveEpochNumber === 'function' ? liveEpochNumber() : null;
+        const epochNow = (_prod && _prod.epoch != null) ? _prod.epoch
+          : baseEpoch != null ? baseEpoch
+          : (typeof currentEpochNumber === 'number' ? currentEpochNumber : null);
+        const epochTitle = (_prod && _prod.epoch != null)
+          ? ' title="Leader-slot numbers: epoch ' + esc(_prod.epoch) + ' up to slot ' + esc(_prod.lastSlot) + ' (finalized)"' : '';
         const t = summaryText(rows);
         const R = 29, C = 2 * Math.PI * R, frac = n ? ok / n : 0;
         const stat = (key, label, count) => count
@@ -215,7 +248,7 @@
               '<circle class="val" cx="33" cy="33" r="' + R + '" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
               '<div class="txt"><b>' + ok + '/' + n + '</b><small>HEALTHY</small></div></div>' +
             stat('offline', 'Offline', offline) + stat('issues', 'Issues', issues) +
-            (cl.epoch ? '<div class="fleet-stat ep"><small>Epoch</small><b>' + esc(cl.epoch) + '</b></div>' : '') +
+            (epochNow != null ? '<div class="fleet-stat ep"' + epochTitle + '><small>Epoch</small><b>' + esc(epochNow) + '</b></div>' : '') +
           '</div>' +
           '<button type="button" class="fleet-bar-btn" data-action="fleet-toggle" aria-expanded="' + (_open ? 'true' : 'false') + '" aria-controls="fleetBoard">' + (_open ? 'Hide <span class="chev">▲</span>' : 'Details <span class="chev">▼</span>') + '</button>' +
           '</div>';
@@ -223,10 +256,14 @@
 
       const scoreCls = (s) => s == null ? 'fleet-dim' : s >= 95 ? 'fleet-good' : s >= 80 ? 'fleet-warnc' : 'fleet-bad';
       function cellSkip(r) {
-        if (r.skip == null) return '<span class="fleet-dim">—</span><span class="fleet-sub">no slots yet</span>';
+        if (r.skipSrc === 'loading') return '<span class="fleet-dim">…</span>';
+        if (r.skipSrc == null) return '<span class="fleet-dim">—</span><span class="fleet-sub">not available</span>';
+        const snap = r.skipSrc === 'snapshot' ? ' · ep ' + esc(r.skipEpoch) + ' snapshot' : '';
+        const tip = ' title="' + (r.skipSrc === 'live' ? 'Epoch ' + esc(r.skipEpoch) + ' so far, finalized' : 'Delegation Program snapshot, epoch ' + esc(r.skipEpoch)) +
+          (r.clusterSkip != null ? ' · cluster ' + pct(r.clusterSkip) : '') + '"';
+        if (!r.slots) return '<span class="fleet-dim"' + tip + '>—</span><span class="fleet-sub">no leader slots yet' + snap + '</span>';
         const c = r.skipState === 'crit' ? 'fleet-bad' : r.skipState === 'warn' ? 'fleet-warnc' : '';
-        const sub = (r.skipped != null && r.slots) ? r.skipped + '/' + r.slots + ' slots' : (r.liveSkip ? 'this epoch' : 'snapshot');
-        return '<span class="' + c + '">' + pct(r.skip) + '</span><span class="fleet-sub">' + sub + '</span>';
+        return '<span class="' + c + '"' + tip + '>' + pct(r.skip) + '</span><span class="fleet-sub">' + r.skipped + '/' + r.slots + ' slots' + snap + '</span>';
       }
       function cellVer(r) {
         if (!r.ver) return '<span class="fleet-warnc">unknown</span>' + (r.minVer ? '<span class="fleet-sub">min ' + esc(r.minVer) + '</span>' : '');
@@ -278,7 +315,7 @@
           issuesHtml(r) +
           '<div class="fleet-kv">' +
           '<div><label>Score</label><span class="' + scoreCls(r.score) + '">' + (r.score == null ? '—' : num(r.score, 1)) + '</span></div>' +
-          '<div><label>Skip · epoch</label>' + (r.skip == null ? '—' : pct(r.skip)) + '</div>' +
+          '<div><label>Skip · epoch</label>' + (r.skipSrc === 'loading' ? '…' : r.skip == null ? '—' : pct(r.skip) + ' <small>' + r.skipped + '/' + r.slots + (r.skipSrc === 'snapshot' ? ' · ep ' + esc(r.skipEpoch) : '') + '</small>') + '</div>' +
           '<div><label>Version</label>' + cellVer(r) + '</div>' +
           '<div><label>Delegation</label>' + (r.delegStatus === 'approved' || r.delegStatus === 'delegated' ? '<span class="fleet-good">Approved</span>' : r.delegStatus === 'none' ? '<span class="fleet-dim">—</span>' : '<span class="' + (r.delegStatus === 'rejected' ? 'fleet-bad' : 'fleet-warnc') + '">' + esc(r.delegText) + '</span>') + '</div>' +
           '<div><label>Self-stake</label>' + (r.self == null ? '—' : num(r.self)) + '</div>' +
@@ -312,15 +349,39 @@
       // ── Hooks: re-render when the async sources arrive ───────────
       function hookSources() {
         if (_hooked) return; _hooked = true;
-        if (typeof window.delegLoad === 'function') { try { window.delegLoad().then(render, () => {}); } catch (e) {} }
         if (window.RewardsLedger && typeof window.RewardsLedger.load === 'function') { try { Promise.resolve(window.RewardsLedger.load()).then(render, () => {}); } catch (e) {} }
+      }
+      const snapshotMode = () => typeof isSnapshotMode === 'function' && isSnapshotMode();
+      // Live leader-slot production (one call, cached 60 s in core.js) + the Program snapshot
+      // (re-read by delegation.js once its copy is 10 min old). Each re-renders when it lands.
+      function refreshLive() {
+        if (typeof fetchEpochBlockProduction === 'function' && !snapshotMode()) {
+          if (!_prod) _prodState = 'loading';
+          fetchEpochBlockProduction().then((p) => { _prod = p; _prodState = 'ok'; render(); }, (err) => {
+            console.warn('[fleet] leader-slot production unavailable:', err && err.message);
+            if (!_prod || Date.now() - _prod.at > PROD_KEEP_MS) { _prod = null; _prodState = 'failed'; }
+            render();
+          });
+        } else { _prod = null; _prodState = 'failed'; }
+        if (typeof window.delegLoad === 'function') { try { window.delegLoad().then(render, () => {}); } catch (e) {} }
+      }
+      function portfolioOpen() { const t = document.getElementById('portfolioTab'); return !!(t && t.classList.contains('active')); }
+      function armTimer() {
+        if (_timer) return;
+        _timer = setInterval(() => {
+          if (!_validators.length || document.hidden || !portfolioOpen()) return;
+          if (typeof PowerSaver !== 'undefined' && PowerSaver && !PowerSaver.gate('fleet-live', 10 * 60 * 1000)) return;
+          refreshLive();
+        }, LIVE_REFRESH_MS);
       }
 
       // Called by loadPortfolio() with the validators it just rendered cards for.
       window.fleetRender = function (validators) {
         _validators = Array.isArray(validators) ? validators : [];
+        if (_validators.length) refreshLive();
         render();
         hookSources();
+        armTimer();
       };
       // Called when the per-card rewards stream in (cards.js) so the
       // "Earned · epoch" column fills without waiting for a full reload.

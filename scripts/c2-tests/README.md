@@ -223,3 +223,19 @@ the previous arrangement (rebuilt from today's files: `init();` at the end of mo
 opens nothing for both links and renders the card without the Fleet Health bar. Cache skew both ways:
 old index.html + new modals.js starts once at DOMContentLoaded; new index.html + old modals.js starts
 exactly once. 21 checks.
+
+**Fleet Health leader-slot numbers (2026-12-05)** — `fetchEpochBlockProduction` in `js/core.js`, `js/fleet.js`,
+the snapshot reload in `js/delegation.js`:
+
+    node scripts/c2-tests/fleet-skip-test.js "$PWD"
+
+The report: a tab opened before an epoch boundary showed "EPOCH 463" and "Skipped 5 of 372 leader slots this
+epoch (1.43% · cluster 0.25%)" — the card's live rate × the Program snapshot's slot count, next to the
+snapshot's cluster rate, from a snapshot that was never re-read. Mock RPC at epoch 466 + the epoch-463
+snapshot served first: every row's skipped / slots / % and the cluster rate equal an independent calculation
+over the same finalized getBlockProduction answer (and the per-identity answer); the bar shows 466; nothing
+from the old snapshot is on screen. Playwright's clock then jumps 2 min (the board refreshes while My Data
+Center is open, not when another tab is) and 10 min (delegLoad() re-reads the snapshot). getBlockProduction
+failing → the snapshot's own figures for its epoch, labelled "ep 465 snapshot", never next to a live rate.
+Against the code before the fix: 19 of 24 checks fail and the board reproduces the reported screen.
+`fleet-test.js` stubs `fetchEpochBlockProduction` (its RPC is blocked) and keeps covering the bar and table.

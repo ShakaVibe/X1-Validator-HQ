@@ -6,7 +6,18 @@
 > At the **end of every session** Claude updates the Session Log, the To-Do list and any
 > notes below, so this file is always the single source of truth.
 
-> **Start here next session (as of 2026-11-18, end of session 18):**
+> **Start here next session (as of 2026-12-05, end of session 21):**
+> A0. **Session 21 (2026-12-05): Fleet Health showed a stale epoch and mixed skip numbers; fixed in the site
+>    and the Telegram bot** (Session Log + §4 "Leader-slot production"). If the push is not on GitHub yet:
+>    `git add -A && git commit` + push (10 files: `js/core.js`, `js/delegation.js`, `js/fleet.js`,
+>    `js/network-live.js`, `scripts/alerts-bot.js`, `scripts/test-alerts-bot.js`, `scripts/c2-tests/` ×4 incl.
+>    the new `fleet-skip-test.js`). **First thing next session:** CI green on it; the live site's Data Center
+>    bar shows the current epoch and each row's `n/m slots` equals `getBlockProduction({identity, commitment:
+>    'finalized'})` (built-in pane, test portfolio in the pane only); the alerts bot picks the change up at its
+>    next loop restart (≤ 5 h 45 min) — after that a skip alert ends with "· cluster x.xx%" (this epoch), not
+>    "· network avg". Bots healthy over 11-21 → 12-05 (see the session 21 log for the 11-29 GitHub outage and
+>    the one rewards file the data check held back on 12-02). Open small item: upload a file the data check
+>    holds back as a workflow artifact, so the next one can be inspected (the 12-02 one is gone).
 > A. **Audit 2026-11-17: work from it, in its order.** The full report (31 findings, P0–P4, action
 >    plan, implementation notes) is **private**: `private/AUDIT-2026-11-17.md` in the X1VHQ folder
 >    (gitignored; never commit it, because the repo and the site are public and several findings are
@@ -255,7 +266,8 @@ generate-geo.js               geo updater run by the Action
 .github/workflows/heartbeat.yml         self-rescheduling chain that dispatches the three bots hourly (GitHub cron is unreliable)
 js/alerts.js                  "Telegram alerts" modal in My Data Center (F3 entry point; bot username constant)
 js/fleet.js                   F4 Fleet Health: bar (v2, artwork img/fleet-art.jpg) + issues-first table in My Data Center (fleetRender/fleetRefresh,
-                              actions fleet-toggle/-filter/-row; reads delegEvaluate, delegationCluster, RewardsLedger)
+                              actions fleet-toggle/-filter/-row; reads delegEvaluate, delegationCluster, RewardsLedger,
+                              fetchEpochBlockProduction — §4 "Leader-slot production"; refreshes every 2 min while open)
 js/apr.js                     F11 Delegator APR: card tile (.apr-section) + #aprModal (aprFor/aprNetwork/aprEpochsPerYear;
                               actions apr-details/-close/-overlay; one cached getRecentPerformanceSamples per session)
 scripts/alerts-bot.js         F3 Telegram alerts bot (Node 20, zero deps) — see §4
@@ -264,7 +276,7 @@ scripts/check-published-data.js  data check between build and commit in the hour
 scripts/test-check-published-data.js  its tests (`node scripts/test-check-published-data.js`)
 scripts/c2-tests/             offline Playwright suites (C2 dispatcher, strict CSP walk, alerts modal, fleet, apr, credits, identity, price pill,
                               stake activation + vote withdraw, slot time, authority change, frame guard, start-up order, base rate,
-                              RPC outage) — README there
+                              RPC outage, Fleet Health leader-slot numbers) — README there
 scripts/c2-tests/run-all.js   ONE command for all of them (what CI runs); expected/*.txt = stored output of the five print-only suites
 .github/workflows/ci.yml      CI on every human push: node --check, the three node suites, run-all.js (bot commits carry [skip ci])
 data/alerts-state.enc         bot subscriptions + last-seen state, AES-256-GCM (key = ALERTS_STATE_KEY secret)
@@ -405,8 +417,8 @@ CNAME / .nojekyll / _headers  Pages config
   snapshot showed 233.36 for the half-cooled account whose balance was 2,007.89.
 - **Telegram alerts bot** (`scripts/alerts-bot.js`, F3, 2026-09-28): one Node process per Actions run.
   Loop: `getUpdates` long-poll (≤50 s, answers `/watch /unwatch /list /status /help`, admin `/stats`)
-  → every 5 min `getEpochInfo` + `getVoteAccounts` + `getBlockProduction` (range = epoch start …
-  tip−64 slots, so confirmation lag never shows as a phantom skip) → every 30 min the site's
+  → every 5 min `getEpochInfo` + `getVoteAccounts` + `getBlockProduction` (finalized, all leaders, current
+  epoch — since 2026-12-05; before: confirmed, epoch start … tip−64 slots) → every 30 min the site's
   `data/delegation.json` (status, failingCriteria, config.minValidatorVersion, cluster skip rate) and
   `data/terminal.json` (names, identity→vote). Alerts per watched vote: delinquent (immediate) /
   voting again (after 2 clean checks); skipped leader slots (coalesced, ≤1 message per 30 min per
@@ -428,6 +440,28 @@ CNAME / .nojekyll / _headers  Pages config
   `state.meta.fresh`, so a loop restart does not repeat it. `/stats` shows the ages; `/id` (unlisted)
   answers any chat with its own id — that number is what goes into `TELEGRAM_CHAT_ID`. Limit: the
   watch runs inside Actions like the bots; if Actions as a whole stops, so does the watch.
+- **Leader-slot production — Fleet Health and the alerts bot** (2026-12-05, session 21). One
+  `getBlockProduction [{ commitment: 'finalized' }]` (no identity, no range) returns `[leaderSlots,
+  blocksProduced]` for every leader from the current epoch's first slot to the newest finalized slot, ~16 KB
+  (280 leaders). Per-validator values equal a call with `{identity}` over the same range (checked on mainnet,
+  epoch 466). A finalized slot in the range without a block is skipped for good, so no settle window.
+  - Site: `fetchEpochBlockProduction()` in `js/core.js` (cached 60 s, shared by concurrent callers) →
+    `{ epoch, firstSlot, lastSlot, at, byIdentity: Map, cluster: { leaderSlots, produced, skipped, ratePct } }`;
+    the epoch comes from `range.firstSlot` via `getEpochSchedule` (cached in sessionStorage);
+    `blockProductionFor(prod, identity)` gives one row. `js/fleet.js` takes skipped, slots, % AND the
+    cluster rate from that one answer; the bar's Epoch is `prod.epoch`, else `liveEpochNumber()`
+    (`js/network-live.js`, the 90 s getEpochInfo re-sync), else `currentEpochNumber`. It re-reads every
+    2 min while My Data Center is the active tab and the page is visible (PowerSaver: every 10 min when
+    idle). getBlockProduction failing (or snapshot mode) → the Program snapshot's own `sk`/`ls`/cluster
+    rate for its epoch, labelled "ep N snapshot" — never mixed with a live figure. The card's own skip tile
+    still uses `fetchSkipRate()` (now explicitly finalized).
+  - `js/delegation.js` `load()` re-reads `data/delegation.json` once its copy is 10 min old (it used to keep
+    the first copy for the life of the tab); a failed re-read keeps the old copy.
+  - The snapshot's `cluster.epoch` / `sk` / `ls` are the Foundation's numbers for the LAST COMPLETED epoch —
+    never show them as "this epoch".
+  - Bot: `refreshLive()` makes the same call; the cluster rate in the skip alert is summed from it;
+    `live.prodEpoch` = the epoch of the range (right after a boundary the finalized range can still be the
+    previous epoch's — checked against `epochFirst − slotsInEpoch`). `settleSlots` is gone.
 - **Snapshot mode — what the site does when the RPC does not answer** (`js/core.js`, block "RPC
   OUTAGE → SNAPSHOT MODE", 2026-11-18, audit #12; test `scripts/c2-tests/rpc-outage-test.js`).
   Before: `loadNetworkStats()` logged the error and `allValidators` stayed empty — Lookup said
@@ -2279,3 +2313,51 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
 - Lesson: CI runs only on human pushes while the bots replace the data hourly, so a test that reads
   published data can go red with no code change. Compare like with like (same epochs), not against a
   fixed tolerance across a moving window.
+
+### 2026-12-05 — Session 21: start checks; Fleet Health stale epoch + mixed skip numbers
+- Start: tree clean, 2 weeks of bot commits pulled with delete permission, no locks; no human commit since
+  session 20. Bots: scores / snapshots ~25–27 commits a day, geo ~14, alerts state committing; no open issue;
+  heartbeat + alerts loop in progress. **Session 20's fix proven:** 10+ queued duplicate scores runs published
+  4–19 min after the first one, no "CONFLICT" failure since #2604.
+- Issues opened and closed by the bots since 11-21: #4 (session 20's run), #5 published data stale
+  11-29 05:31 → 10:47, #6 `rewards.json` HTTP 503 from Pages for 30 min on 11-30, #7 data check held back
+  `rewards.json` on 12-02 21:03 (rule `rewards.apr-spread`: gross p90 ÷ median 2.80 = 6.78 % ÷ 2.42 %); the
+  22:03 run published. **11-29:** heartbeat #2122 dispatched #2123 at 03:02 UTC, which ended in
+  `startup_failure` (GitHub side), and GitHub's own crons did not fire either until 07:43 / 08:37 (scores) and
+  10:16 (heartbeat backup cron) — scores 6.5 h, snapshots 7.7 h without a commit. The data watch reported it
+  as designed. **12-02 hold-back:** not at an epoch boundary (463 began ~13:00 UTC); the published ledgers of
+  20:03 and 22:03 are identical in epochs (427–462), `pv` and `cr`, so one hourly build came out wrong and the
+  gate kept it off the site. The rejected file is not kept anywhere → small follow-up in Start-here A0.
+- **Report (Shaka, screenshot 15:37 UTC):** Data Center Fleet Health bar "EPOCH 463" while the chain was at
+  466; Shaka_Vibes_2 "Skipped 5 of 372 leader slots this epoch (1.43% · cluster 0.25%)"; the chain says 0 of
+  372 in 463 and 2 of 140 in 466. Three causes in the site, all confirmed:
+  1. `js/delegation.js` `load()` kept the first `data/delegation.json` for the life of the tab (only the
+     Delegation tab's own refresh re-read it); `fleet.js` also hooked it once. The screen matched the
+     epoch-463 copy exactly (published 12-04 09:15 → 12-05 07:03: slots 352 / 372 / 300, cluster 0.2542 %).
+  2. The bar's Epoch was the snapshot's `cluster.epoch` = the Foundation's last COMPLETED epoch, so even a
+     fresh copy shows one epoch behind.
+  3. The skip line mixed sources: rate = the card's live `v.skipRate` (`fetchSkipRate` kept only the %),
+     slots = the snapshot's `ls`, "skipped" = `round(rate × ls)`, cluster = the snapshot's rate.
+  The bot only mixed in the snapshot's cluster rate ("network avg") and read at confirmed with a 64-slot
+  settle window.
+- Fix (design in §4 "Leader-slot production"): one finalized all-leader `getBlockProduction` for the board's
+  rows, cluster rate and Epoch; 2-min refresh while My Data Center is open; snapshot re-read after 10 min;
+  snapshot fallback labelled with its own epoch; bot on the same call. Tests: new `fleet-skip-test.js` (24
+  checks: the report's situation with a mock RPC at 466 + the epoch-463 snapshot, per-identity equality,
+  Playwright clock for the 2-min refresh and the 10-min re-read, the fallback); against the old code 19 fail
+  and the board shows the reported screen. `fleet-test.js` stubs the production call. Bot tests: the mock
+  RPC demands finalized / no range / no identity; the old "settle window" case became "right after a boundary
+  the finalized range is still the previous epoch's" (no reset, no alert), then the new epoch's first skip
+  reports "Epoch 394 so far: 1 of 4 … (25%)"; the cluster is the same response (0.59 %, not the snapshot's
+  0.09 %); the old bot fails them. 21 of 21 browser suites, 4 node suites, `node --check` all.
+- **Real-chain checks before the push (cloud, page RPC relayed to mainnet):** the fixed page with the real
+  `loadPortfolio()`: Epoch 466; Shaka_Vibes_1 0/136, _2 2/144 (1.39 %, "Skipped 2 of 144 … · cluster 0.18%"),
+  _3 0/132 — each equal to `getBlockProduction({identity, range 98110112..98195056, finalized})`, cluster
+  157 of 84,945. The changed bot with real RPC + published files: one finalized all-leader call; alert
+  "Epoch 466 so far: 2 of 144 leader slots skipped (1.39%) · cluster 0.18%"; `/status` 0/136 · 2/144 · 0/136,
+  equal to a direct read right after. Epoch 466's first slot 98,110,112 = 262,112 + (466 − 13) × 216,000.
+- Moved to the Mac as a patch (`Claude outputs/fleet-skip-fix.patch`, `git apply --check` first); sha256 of
+  all 10 files equal on both sides.
+- Lesson: a number on screen and the label next to it ("this epoch", "Epoch") must come from the same
+  response. The Program snapshot describes the last completed epoch and is an hourly file — never combine it
+  with a live reading, and never keep a copy of an hourly file for the life of a tab.

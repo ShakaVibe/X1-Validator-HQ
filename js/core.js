@@ -2440,7 +2440,7 @@
             jsonrpc: '2.0',
             id: 1,
             method: 'getBlockProduction',
-            params: [{ identity: nodePubkey }]
+            params: [{ identity: nodePubkey, commitment: 'finalized' }]
           })
         });
         
@@ -2462,6 +2462,77 @@
         console.error('Error fetching skip rate:', e);
         return null;
       }
+    }
+
+    // ── Leader-slot production this epoch, every validator at once (finalized) ──
+    // One getBlockProduction call without an identity returns [leaderSlots, blocksProduced]
+    // for every leader from the epoch's first slot up to the newest FINALIZED slot. The Fleet
+    // Health board takes each validator's numbers AND the cluster total from this one
+    // response, so a row's skipped count, slot count, rate and the cluster rate it is
+    // compared with always describe the same epoch and the same moment. (Until 2026-12-05 the
+    // board mixed the card's live rate with slot counts and a cluster rate from the Delegation
+    // Program snapshot, i.e. from an older epoch.) Finalized: a slot inside the range without
+    // a block is skipped for good; at confirmed commitment the newest slots can still show a
+    // produced block as missing. Per-validator values equal a call with {identity} over the
+    // same range (checked on mainnet, epoch 466). ~16 KB per call (280 leaders); cached
+    // EPOCH_PRODUCTION_MAX_AGE_MS, concurrent callers share one request.
+    const EPOCH_PRODUCTION_MAX_AGE_MS = 60 * 1000;
+    const EPOCH_SCHEDULE_CACHE_KEY = 'x1EpochScheduleCache';
+    let _epochSchedule = null, _epochProd = null, _epochProdPromise = null;
+
+    async function getEpochScheduleCached() {
+      if (_epochSchedule) return _epochSchedule;
+      const c = SessionCache.get(EPOCH_SCHEDULE_CACHE_KEY, 24 * 3600000);
+      if (c && c.slotsPerEpoch) return (_epochSchedule = c);
+      const s = await rpcCall('getEpochSchedule');
+      if (!s || !(s.slotsPerEpoch > 0) || s.firstNormalSlot == null || s.firstNormalEpoch == null) throw new Error('getEpochSchedule: unexpected answer');
+      _epochSchedule = s; SessionCache.set(EPOCH_SCHEDULE_CACHE_KEY, s);
+      return s;
+    }
+    // Epoch of an absolute slot (normal epochs only, which is every epoch since 13).
+    function epochOfSlot(slot, s) {
+      if (!s || !(slot >= s.firstNormalSlot)) return null;
+      return s.firstNormalEpoch + Math.floor((slot - s.firstNormalSlot) / s.slotsPerEpoch);
+    }
+    // → { epoch, firstSlot, lastSlot, at, byIdentity: Map(identity → [leaderSlots, produced]),
+    //     cluster: { leaderSlots, produced, skipped, ratePct } }. Throws when the RPC fails.
+    function fetchEpochBlockProduction(maxAgeMs = EPOCH_PRODUCTION_MAX_AGE_MS) {
+      if (_epochProd && Date.now() - _epochProd.at < maxAgeMs) return Promise.resolve(_epochProd);
+      if (_epochProdPromise) return _epochProdPromise;
+      _epochProdPromise = (async () => {
+        try {
+          const [res, sched] = await Promise.all([
+            rpcCall('getBlockProduction', [{ commitment: 'finalized' }]),
+            getEpochScheduleCached().catch(() => null),
+          ]);
+          const value = res && res.value;
+          if (!value || !value.range || !value.byIdentity) throw new Error('getBlockProduction: unexpected answer');
+          const byIdentity = new Map();
+          let leaderSlots = 0, produced = 0;
+          for (const [id, a] of Object.entries(value.byIdentity)) {
+            if (!Array.isArray(a) || a.length < 2) continue;
+            const l = Number(a[0]) || 0, p = Number(a[1]) || 0;
+            byIdentity.set(id, [l, p]); leaderSlots += l; produced += p;
+          }
+          const skipped = Math.max(0, leaderSlots - produced);
+          _epochProd = {
+            epoch: epochOfSlot(value.range.firstSlot, sched),
+            firstSlot: value.range.firstSlot, lastSlot: value.range.lastSlot, at: Date.now(), byIdentity,
+            cluster: { leaderSlots, produced, skipped, ratePct: leaderSlots ? skipped / leaderSlots * 100 : null },
+          };
+          return _epochProd;
+        } finally { _epochProdPromise = null; }
+      })();
+      return _epochProdPromise;
+    }
+    // One validator's numbers from that response: same epoch, same last slot. A validator
+    // that is not in byIdentity has had no leader slot yet this epoch.
+    function blockProductionFor(prod, identity) {
+      if (!prod) return null;
+      const a = prod.byIdentity.get(identity);
+      const leaderSlots = a ? a[0] : 0, produced = a ? a[1] : 0, skipped = Math.max(0, leaderSlots - produced);
+      return { epoch: prod.epoch, lastSlot: prod.lastSlot, leaderSlots, produced, skipped,
+               ratePct: leaderSlots ? skipped / leaderSlots * 100 : null };
     }
 
     // Cache for historical skip rates per validator

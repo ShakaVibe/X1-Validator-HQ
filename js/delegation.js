@@ -11,7 +11,11 @@
       const URL_ = 'data/delegation.json';
       const MAX_AGE_MS = 6 * 3600000;          // warn (not hide) when older than 6h
       const PORTAL = 'https://delegation.x1.xyz/';
-      let _doc = null, _loading = null, _err = null;
+      // The file is rebuilt every hour. A copy in memory older than RELOAD_MS is read again on
+      // the next load() — before 2026-12-05 the first copy was kept for the life of the tab, so
+      // a page left open showed Program data (and Fleet Health slot counts) epochs old.
+      const RELOAD_MS = 10 * 60 * 1000;
+      let _doc = null, _loading = null, _err = null, _loadedAt = 0;
       let _filter = 'all', _query = '', _sortKey = 'ds', _sortDir = -1;
 
       const esc  = s => String(s ?? '').replace(/[<>&"']/g, c => ({ '<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;' }[c]));
@@ -32,21 +36,27 @@
       }
 
       async function load(force) {
-        if (_doc && !force) return _doc;
+        if (_doc && !force && Date.now() - _loadedAt < RELOAD_MS) return _doc;
         if (_loading) return _loading;
+        const had = _doc;
         _loading = (async () => {
           try {
             const r = await fetch(URL_ + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-cache' });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const d = await r.json();
             if (!d || d.version !== 1 || !d.validators) throw new Error('unexpected format');
-            _doc = d; _err = null;
+            const changed = !had || had.generatedAt !== d.generatedAt;
+            _doc = d; _err = null; _loadedAt = Date.now();
             window.delegationConfig = d.config;
-            window.delegationCluster = d.cluster || null;   // fleet board: cluster skip rate / avg credits / epoch
+            window.delegationCluster = d.cluster || null;   // fleet board: avg credits / snapshot fallback
             if (typeof renderVersionStrip === 'function') renderVersionStrip();
+            if (had && changed) { try { hydrateAll(); } catch (e) { /* tiles re-render on their own next time */ } }
             return d;
           } catch (e) {
-            _err = e; console.warn('[delegation] snapshot unavailable:', e.message);
+            console.warn('[delegation] snapshot unavailable:', e.message);
+            // A refresh that fails keeps the copy we have and tries again after RELOAD_MS.
+            if (had && !force) { _loadedAt = Date.now(); return had; }
+            _err = e;
             throw e;
           } finally { _loading = null; }
         })();

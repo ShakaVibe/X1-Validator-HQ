@@ -58,7 +58,6 @@ const DEFAULTS = {
   actionsUrl: '',                 // link put into the notice (the CLI fills it from GITHUB_REPOSITORY)
   maxWatch: 20,                  // validators per chat
   slotSeconds: 0.37,
-  settleSlots: 64,               // ignore the newest slots in getBlockProduction (confirmation lag)
   lamports: 1e9,
   branch: 'main',
 };
@@ -503,24 +502,36 @@ function createBot(opts = {}) {
     if (!force && live && now() - live.at < 60000) return true; // /status right after a tick reuses it
     try {
       const epochInfo = await rpc('getEpochInfo', [{ commitment: 'confirmed' }]);
-      // Block production is read for the settled part of the epoch only: the
-      // last SETTLE_SLOTS before the tip can still show a produced block as
-      // "missing" at confirmed commitment, which would count as a phantom skip.
       const epochFirst = epochInfo.absoluteSlot - epochInfo.slotIndex;
-      const lastSettled = epochInfo.absoluteSlot - o.settleSlots;
+      // Leader-slot production for the current epoch up to the newest FINALIZED slot, for every
+      // leader in one response: a finalized slot without a block is skipped for good (at
+      // confirmed commitment the newest slots can still show a produced block as missing, which
+      // is why this used to stop 64 slots short of the tip). The cluster rate in the skip alert
+      // is summed from the same response, so it is the same epoch and the same moment as the
+      // validator's own numbers (it used to be the Delegation Program snapshot's rate for the
+      // last completed epoch). Same source as the site's Fleet Health board (2026-12-05).
       const [va, bp] = await Promise.all([
         rpc('getVoteAccounts', [{ commitment: 'confirmed' }]),
-        lastSettled >= epochFirst
-          ? rpc('getBlockProduction', [{ commitment: 'confirmed', range: { firstSlot: epochFirst, lastSlot: lastSettled } }])
-          : Promise.resolve({ value: { byIdentity: {}, range: { firstSlot: epochFirst, lastSlot: epochFirst } } }),
+        rpc('getBlockProduction', [{ commitment: 'finalized' }]),
       ]);
       const votes = new Map();
       for (const v of va.current || []) votes.set(v.votePubkey, { node: v.nodePubkey, commission: v.commission, delinquent: false, lastVote: v.lastVote, stake: v.activatedStake });
       for (const v of va.delinquent || []) votes.set(v.votePubkey, { node: v.nodePubkey, commission: v.commission, delinquent: true, lastVote: v.lastVote, stake: v.activatedStake });
       const prod = new Map();
       const by = (bp && bp.value && bp.value.byIdentity) || {};
-      for (const [id, arr] of Object.entries(by)) prod.set(id, arr);
-      live = { at: now(), epoch: epochInfo.epoch, slot: epochInfo.absoluteSlot, votes, prod, range: (bp && bp.value && bp.value.range) || null };
+      let clLeader = 0, clProduced = 0;
+      for (const [id, arr] of Object.entries(by)) { prod.set(id, arr); clLeader += Number(arr[0]) || 0; clProduced += Number(arr[1]) || 0; }
+      const range = (bp && bp.value && bp.value.range) || null;
+      // Epoch of the production numbers: finalized trails confirmed by a few dozen slots, so for
+      // a moment after a boundary the range is still the previous epoch's.
+      const slotsInEpoch = Number(epochInfo.slotsInEpoch) || 0;
+      const prodEpoch = !range ? null
+        : range.firstSlot === epochFirst ? epochInfo.epoch
+        : (slotsInEpoch && range.firstSlot === epochFirst - slotsInEpoch) ? epochInfo.epoch - 1 : null;
+      live = {
+        at: now(), epoch: epochInfo.epoch, slot: epochInfo.absoluteSlot, votes, prod, range, prodEpoch,
+        cluster: { leaderSlots: clLeader, produced: clProduced },
+      };
       stats.lastCheckOk = now();
       if (stats.rpcDownSince) { log('info', `RPC back after ${fmtDuration(now() - stats.rpcDownSince)}`); stats.rpcDownSince = 0; stats.rpcDownNotified = false; }
       return true;
@@ -639,10 +650,11 @@ function createBot(opts = {}) {
         }
         if (s.pending && now() - (s.skipAt || 0) >= o.skipWindowMs) {
           const n = s.pending; s.pending = 0; s.skipAt = now(); dirty = true;
-          const net = snap && snap.cluster && typeof snap.cluster.skipRatePct === 'number' ? ` · network avg ${snap.cluster.skipRatePct.toFixed(2)}%` : '';
+          const cl = live.cluster;
+          const net = cl && cl.leaderSlots ? ` · cluster ${pct(Math.max(0, cl.leaderSlots - cl.produced), cl.leaderSlots)}` : '';
           await alertAll(vote,
             `⏭ <b>${esc(name)}</b> skipped <b>${n} leader slot${n === 1 ? '' : 's'}</b> in the last ${fmtDuration(o.skipWindowMs)}\n` +
-            `Epoch ${live.epoch} so far: ${skipped} of ${p[0]} leader slots skipped (${pct(skipped, p[0])})${net}\n` +
+            `${live.prodEpoch != null ? `Epoch ${live.prodEpoch}` : 'This epoch'} so far: ${skipped} of ${p[0]} leader slots skipped (${pct(skipped, p[0])})${net}\n` +
             link(vote));
         }
       }

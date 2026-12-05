@@ -898,6 +898,9 @@
     // Slot time for the projection: measuredSlotMs() (core.js); was a 400 ms constant (9 % slow).
     const _EPOCH_RESYNC_MS = 90 * 1000;    // background re-sync cadence
 
+    // The live epoch number for other modules (Fleet Health's bar), or null before the first getEpochInfo.
+    function liveEpochNumber() { return _epochBaseline ? _epochBaseline.epoch : null; }
+
     function setEpochBaseline(epochInfo) {
       const prevEpoch = _epochBaseline?.epoch;
       _epochBaseline = {
