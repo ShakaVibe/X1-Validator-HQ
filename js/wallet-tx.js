@@ -255,7 +255,8 @@
       }
       
       const stakeLamports = Math.floor(amount * 1000000000);
-      const totalRequired = stakeLamports + STAKE_ACCOUNT_RENT + 5000; // stake + rent + fee
+      const rentLamports = await fetchRentExemptLamports(STAKE_ACCOUNT_SPACE);   // the new account's rent (core.js)
+      const totalRequired = stakeLamports + rentLamports + 5000; // stake + rent + fee
       
       if (totalRequired > createStakeWalletBalanceLamports) {
         showCreateStakeMessage('Insufficient balance for stake amount plus rent and fees.', 'error');
@@ -287,7 +288,7 @@
         console.log('New stake account:', stakeAccount.publicKey.toString());
         
         // Calculate total lamports needed (stake amount + rent)
-        const totalLamports = stakeLamports + STAKE_ACCOUNT_RENT;
+        const totalLamports = stakeLamports + rentLamports;
         
         // Get recent blockhash
         const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
@@ -1892,7 +1893,7 @@
           // First publish: create the 643-byte account at a fresh address, like the CLI.
           newInfoKeypair = Keypair.generate();
           infoPubkey = newInfoKeypair.publicKey;
-          const rent = await connection.getMinimumBalanceForRentExemption(VALIDATOR_INFO_SPACE);
+          const rent = await fetchRentExemptLamports(VALIDATOR_INFO_SPACE);   // core.js helper (audit #18)
           const bal = await connection.getBalance(identityPubkey);
           if (bal < rent + 1000000) {
             throw new Error('The identity wallet needs about ' + ((rent + 1000000) / 1e9).toFixed(4) + ' XNT to create the info account (has ' + (bal / 1e9).toFixed(4) + ').');

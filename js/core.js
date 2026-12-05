@@ -1603,6 +1603,25 @@
       return rentExemptFormulaLamports(space);   // not cached, so the next call asks the RPC again
     }
 
+    // Stake accounts (2026-12-05, audit #18 — they had 2,282,880 hard-coded in seven places).
+    // A NEW stake account (Create Stake, the split destination) needs the current rent for its
+    // 200 bytes. An EXISTING one keeps back what was recorded in it when it was initialised,
+    // meta.rentExemptReserve — that is the figure the stake program checks on Withdraw and Split,
+    // so the site uses it for anything about an existing account.
+    const STAKE_ACCOUNT_SPACE = 200;
+    // Synchronous read for MAX buttons and summaries: the RPC's answer once
+    // fetchRentExemptLamports(STAKE_ACCOUNT_SPACE) has run (the Create Stake and Split modals ask
+    // when they open, the confirm functions ask again), else the formula above (equal today).
+    function stakeAccountRentLamports() {
+      return _rentExemptCache[STAKE_ACCOUNT_SPACE] || rentExemptFormulaLamports(STAKE_ACCOUNT_SPACE);
+    }
+    // `stake` = a record from fetchStakeAccounts (js/manage.js): its parsed info is in `.data`.
+    function stakeReserveLamports(stake) {
+      const meta = stake && stake.data && stake.data.meta;
+      const r = Number(meta && meta.rentExemptReserve);
+      return Number.isFinite(r) && r > 0 ? r : stakeAccountRentLamports();
+    }
+
     function lamportsToXNT(lamports) {
       return lamports / 1e9;
     }

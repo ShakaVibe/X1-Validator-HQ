@@ -235,20 +235,21 @@ let voteLamports = 1238800000, rentBroken = false; const rentCalls = [];   // vo
     const dv = ix ? new DataView(ix.data.buffer, ix.data.byteOffset, ix.data.byteLength) : null;
     return { lamports: dv ? Number(dv.getBigUint64(4, true)) : null, index: dv ? dv.getUint32(0, true) : null, program: ix && ix.programId.toBase58(), left: dv ? withdrawVoteBalanceLamports - Number(dv.getBigUint64(4, true)) : null, msg: withdrawMessage.textContent.trim() };
   }, typed);
-  const vSendMax = await sendVote('1.2388');
-  check(vSendMax.lamports === 1238800000 && vSendMax.index === 3 && vSendMax.program === 'Vote111111111111111111111111111111111111111' && /Withdrawal confirmed/.test(vSendMax.msg), 'MAX → Vote Withdraw ix (index 3) for 1.2388 XNT', vSendMax);
-  // A successful withdraw schedules fetchWithdrawModalData() 2 s later (wallet-tx.js), which re-reads the account
-  // and the rent. Count its completions, so the rent-failure check below starts only after it has finished — a
-  // fixed sleep was not enough once the real globe made the page busy (2026-12-05: 3 rent calls instead of 1).
+  // Every successful withdraw schedules fetchWithdrawModalData() 2 s later (wallet-tx.js), which re-reads the account
+  // and the rent. Count those refreshes from here (two successful sends follow: 1.2388 and 1.2389), so the
+  // rent-failure check below starts only after BOTH have finished — a fixed sleep was not enough once the real globe
+  // made the page busy (2026-12-05: 2–3 rent calls instead of 1).
   await page.evaluate(() => {
     const orig = fetchWithdrawModalData; window.__wdRefreshDone = 0;
     window.fetchWithdrawModalData = async (...a) => { try { return await orig(...a); } finally { window.__wdRefreshDone++; } };
   });
+  const vSendMax = await sendVote('1.2388');
+  check(vSendMax.lamports === 1238800000 && vSendMax.index === 3 && vSendMax.program === 'Vote111111111111111111111111111111111111111' && /Withdrawal confirmed/.test(vSendMax.msg), 'MAX → Vote Withdraw ix (index 3) for 1.2388 XNT', vSendMax);
   const vSendShown = await sendVote('1.2389');
   check(vSendShown.lamports === 1238877416 && vSendShown.left === RENT_VOTE, 'typed 1.2389 (the figure shown) → exactly the limit; 27,074,400 lamports stay (the old reserve left 20,000,000 → InsufficientFunds)', vSendShown);
   const vSendOver = await sendVote('1.2390');
   check(vSendOver.lamports === null && /exceeds available/i.test(vSendOver.msg), '1.2390 is refused client-side, nothing sent', vSendOver);
-  await page.waitForFunction(() => window.__wdRefreshDone >= 1, null, { timeout: 20000 });   // the post-success refresh has finished
+  await page.waitForFunction(() => window.__wdRefreshDone >= 2, null, { timeout: 20000 });   // both post-success refreshes have finished
   await page.waitForTimeout(100);
   // RPC cannot answer the rent call → the rent formula gives the same reserve
   rentBroken = true; rentCalls.length = 0;

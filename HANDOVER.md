@@ -45,7 +45,7 @@
 >       `DATA_GATE_OFF` to the rule id from the issue and fix the limit in the script.
 >    2. The live site shows no amber banner with the RPC up.
 >    **Next in the audit's order:** ~~#6/#25 host the third-party scripts ourselves~~ (done session 21b,
->    2026-12-05: `vendor/`, `script-src 'self'`), then #18 rent helper, then the rest of #28 (remove the stake-based
+>    2026-12-05: `vendor/`, `script-src 'self'`), ~~then #18 rent helper~~ (done session 21c), then the rest of #28 (remove the stake-based
 >    fallback and the clean-epoch filter from `js/apr.js` once the credits method has run for a
 >    while; `apr_check.py` can then be rewritten against `pv`). After that the "Month 2" block (§5).
 >    **Small things left open on purpose:** the geo bot has no data check; the bots still have one
@@ -365,8 +365,15 @@ CNAME / .nojekyll / _headers  Pages config
 - **Rent** (`fetchRentExemptLamports(space)`, `js/core.js`, 2026-11-18): asks the RPC, cached per size;
   fallback = the cluster formula (128 + space) × 6,960 lamports, which matched the RPC for 0 / 200 /
   643 / 3,762 bytes (890,880 / 2,282,880 / 5,366,160 / 27,074,400). The vote-account Withdraw XNT
-  modal uses it with the account's own `space`. The stake-account rent is still hard-coded in
-  `js/manage.js` in five places (audit #18) — move those to this helper next.
+  modal uses it with the account's own `space`. **Stake accounts (2026-12-05, audit #18):** an EXISTING
+  one keeps back its own recorded `meta.rentExemptReserve` (`stakeReserveLamports(rec)` — what the stake
+  program checks on Withdraw / Split; stake list, Stake Account Details, Withdraw, the split's original);
+  a NEW one (Create Stake, the split destination) needs the current rent for `STAKE_ACCOUNT_SPACE` = 200:
+  `fetchRentExemptLamports(200)` when those modals open and again in their confirm functions,
+  `stakeAccountRentLamports()` for synchronous reads (cache, else formula). Validator-info creation
+  (643 bytes) goes through the same helper. No rent figure is hard-coded anywhere in `js/`, and nothing
+  but core.js calls `getMinimumBalanceForRentExemption` (`stake-rent-test.js` checks both). On 12-05
+  all 7,989 X1 stake accounts recorded 2,282,880 = the RPC's rent, so behaviour is unchanged today.
 - **Authority changes** (`js/wallet-tx.js`, 2026-11-18): `authorityAddressProblem()` refuses, while
   typing, any address that cannot be a wallet (the account itself, the validator's vote account, known
   program / sysvar ids, off-curve = program-derived, the current authority); `openAuthorityDangerModal()`
@@ -532,7 +539,7 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
       themselves · #22 Node 22, actions pinned — [ ] `TELEGRAM_CHAT_ID` (Shaka) · [ ] #10 stale-scores banner (optional)
 - [ ] **Weeks 2–4:** [x] #28 credits-based yield (closes #1 and #9; [ ] remove the stake-based fallback later) ·
       [x] #12 RPC outage → snapshot mode (no second endpoint exists; bots unchanged) · [x] #6/#25 vendor third-party
-      scripts, script-src 'self' (session 21b) · [ ] #18 rent helper
+      scripts, script-src 'self' (session 21b) · [x] #18 rent helper (session 21c)
 - [ ] **Month 2:** #26 edge layer (headers #13, bot + scheduler #3, RPC cache, icon proxy #15) ·
       #27 data as a deploy artifact (closes #11, #17, #23) · #16 lazy ledger · #31 private ops docs
 - [ ] **Quarter:** #29 shared ES modules (#10, #19) · #20 dead code · local-validator transaction tests ·
@@ -2391,3 +2398,30 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
   Now the test waits for that refresh to finish (wrapper counts completions). 0/3 → 3/3 under the same load;
   then two full runs at `--jobs 2`: 22 of 22, no retry.
 - Lesson: a fixed sleep in a test is a guess about how busy the machine is; wait for the event instead.
+- Pushed by Shaka as `af31b0fc`; Pages 24 s, CI #16 green (browser suites 3 m 49 s, was ~2–3 min: the globe
+  now really renders in the suites). **Live-verified** (built-in pane, `index.html` + `js/globe.js` fetched with
+  `cache:'reload'`): CSP `script-src 'self'`, no `unpkg` in connect-src; all 28 `<script>` tags local; the five
+  `vendor/` files fetched from x1valhq.xyz and nothing from cdnjs / unpkg / jsdelivr; the globe built (canvas,
+  176 country shapes, 52 cities, "328 of 338 validators located"); Shaka_Vibes_1's Earnings trend chart = Chart.js
+  4.4.1, 30 epochs to #465 (last 42.58 XNT), drawn; console: no errors, no CSP messages. (In the pane a chart's
+  first animated frame waits until the pane paints — the pane does not run animation frames while hidden.)
+
+### 2026-12-05 — Session 21c: audit #18 — no hard-coded stake rent
+- 2,282,880 lamports (rent for a 200-byte stake account) was hard-coded seven times: `js/manage.js` (stake list
+  fallback, Stake Account Details, Withdraw from Stake, the split constant, the Create Stake constant) and
+  `js/wallet-tx.js` (Create Stake's balance check and the lamports of the new account, from the manage.js const).
+- Two kinds of use, two right answers (§4 "Rent"): existing account → its own `meta.rentExemptReserve`
+  (`stakeReserveLamports`); new account → the RPC's rent for 200 bytes (`fetchRentExemptLamports`,
+  `stakeAccountRentLamports`). Split messages now name the real figure instead of "~0.003 XNT". The split's
+  createAccount and validator-info creation also go through the helper (they asked web3.js directly).
+- Test: new `stake-rent-test.js` (20 checks). The mock RPC answers 3,000,000 for 200 bytes while the fixture
+  accounts record 2,282,880, so a test can tell "own reserve" from "current rent"; Create Stake's and Split's
+  transactions are captured at `signSendTx` and their System createAccount lamports decoded (1 XNT + 3,000,000;
+  3,000,000). 11 of 20 fail on the old code — the important one: Create Stake funded the new account with the
+  constant, so a rent rise would have made every Create Stake fail on chain.
+- Mainnet, 12-05: `getMinimumBalanceForRentExemption(200)` = 2,282,880; all 7,989 stake accounts record 2,282,880
+  (bytes 4–12 of the account data) → no change for anyone today.
+- **Correction to 21b:** `stake-activation-test` still needed its retry once (2 rent calls instead of 1). The
+  stretch before the rent-failure check has TWO successful withdraws (1.2388 and 1.2389), each scheduling a
+  refresh 2 s later; the 21b fix waited for one. Now it counts from before the first and waits for both.
+  Targeted runs 4/4 and two full runs at `--jobs 2 --no-retry`: 23 of 23.

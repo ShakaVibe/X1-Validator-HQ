@@ -252,3 +252,15 @@ Chart.js load from the local server, the WebGL globe builds (without WebGL: its 
 through `loadGlobeLibrary` / `loadLandFeatures` anyway), a Chart.js 4.4.1 chart draws, no request to cdnjs / unpkg,
 0 CSP violations, 0 page errors. Against the code before: 12 of 22 checks fail. Since this change the other
 suites load the real Chart.js and (where the browser has WebGL) build the real globe offline too.
+
+**Stake-account rent (2026-12-05, audit #18)** — `stakeReserveLamports` / `stakeAccountRentLamports` in `js/core.js`,
+their callers in `js/manage.js` and `js/wallet-tx.js`:
+
+    node scripts/c2-tests/stake-rent-test.js "$PWD"
+
+The mock RPC answers 3,000,000 lamports for 200 bytes (as if X1 had raised rent) while the fixture accounts carry
+2,282,880 as their recorded reserve. Existing accounts (stake list, Stake Account Details, Withdraw from Stake, the
+split's original) keep back their own reserve; opening Manage Validator makes no rent call. New accounts take the
+RPC's figure: Create Stake's summary, MAX and transaction (the System createAccount instruction is decoded: 1 XNT
++ 3,000,000), the split's minimum and its createAccount pre-fund. Rent call failing → the formula. Static: no
+2,282,880 literal in `js/`, rent asked only through `fetchRentExemptLamports`. Against the code before: 11 of 20 fail.

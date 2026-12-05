@@ -1410,12 +1410,11 @@ Please give me the diagnostic commands to run on my server so you can help me id
           // epoch, shared pro-rata, so a stake deactivated in epoch N is often only PARTLY
           // withdrawable in N+1 — that is the "insufficient funds" people hit when the
           // epoch-math fallback called it fully cooled and they tried to take it all.
-          const RENT_RESERVE = 2282880;
           let stakeHistory = null;
           try { stakeHistory = await fetchStakeHistory(currentEpoch); }
           catch (e) { console.warn('stake history sysvar unavailable, using epoch math:', e.message); }
           basicRecords.forEach(rec => {
-            const reserve = Number(rec.data?.meta?.rentExemptReserve) || RENT_RESERVE;
+            const reserve = stakeReserveLamports(rec);   // the account's own recorded reserve (core.js)
             const pastDeactivation = rec.isDeactivating && rec.deactivationEpoch <= currentEpoch;
             if (!pastDeactivation) {
               // Not (yet) deactivating: Withdraw locks the whole delegation regardless of
@@ -2100,7 +2099,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         // (See comment in initiateWithdrawStake for full context on why the
         // naive "state === inactive → all liquid" check is wrong on X1.)
         const totalLamports = stake.lamports;
-        const rentExemptForStake = 2282880;
+        const rentExemptForStake = stakeReserveLamports(stake);   // what the stake program keeps back
         const activeLamports   = stake.activeLamports   ?? 0;
         const inactiveLamports = stake.inactiveLamports ?? 0;
         // "Locked" is the still-active/cooling portion that can't be withdrawn yet.
@@ -3081,7 +3080,12 @@ Please give me the diagnostic commands to run on my server so you can help me id
     
     let splitStakeAccount = null; // Currently selected stake to split
     let splitStakeBalanceLamports = 0;
-    const STAKE_RENT_EXEMPT_MIN = 2282880; // ~0.00228 XNT minimum for stake account
+    // Rent in a split (audit #18): the original keeps its own recorded reserve (stakeReserveLamports);
+    // the new account is created with the current rent for 200 bytes (stakeAccountRentLamports, asked
+    // from the RPC when the modal opens). The amount moved must also be at least that rent.
+    const splitSourceReserve = () => stakeReserveLamports(splitStakeAccount);
+    const splitNewAccountRent = () => stakeAccountRentLamports();
+    const fmtRentXnt = (l) => lamportsToXNT(l).toFixed(9).replace(/0+$/, '').replace(/\.$/, '');
     
     function initiateSplitStake() {
       if (!walletPublicKey) {
@@ -3117,6 +3121,8 @@ Please give me the diagnostic commands to run on my server so you can help me id
       
       splitStakeAccount = stake;
       splitStakeBalanceLamports = stake.lamports;
+      // the new account's rent, from the RPC; re-check the form once it is known
+      fetchRentExemptLamports(STAKE_ACCOUNT_SPACE).then(() => { if (splitStakeAccount === stake) updateSplitStakeSummary(); }, () => {});
       
       // Populate modal
       document.getElementById('splitStakeValidatorName').textContent = currentManageValidator.name;
@@ -3145,7 +3151,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
       if (splitStakeBalanceLamports <= 0) return;
       
       // Calculate available amount (leaving minimum rent in original)
-      const availableLamports = splitStakeBalanceLamports - STAKE_RENT_EXEMPT_MIN - 10000; // Leave rent + small buffer
+      const availableLamports = splitStakeBalanceLamports - splitSourceReserve() - 10000; // Leave the original's reserve + small buffer
       const amountLamports = Math.floor(availableLamports * (percentage / 100));
       
       document.getElementById('splitStakeAmountInput').value = xntInputFloor4(amountLamports);   // round down, never past the limit
@@ -3166,13 +3172,13 @@ Please give me the diagnostic commands to run on my server so you can help me id
       const btn = document.getElementById('splitStakeConfirmBtn');
       const msgEl = document.getElementById('splitStakeMessage');
       
-      if (amountLamports < STAKE_RENT_EXEMPT_MIN) {
-        msgEl.textContent = 'Split amount must be at least ~0.003 XNT for rent-exempt minimum.';
+      if (amountLamports < splitNewAccountRent()) {
+        msgEl.textContent = 'Split amount must be at least ' + fmtRentXnt(splitNewAccountRent()) + ' XNT (rent-exempt minimum).';
         msgEl.className = 'send-message error';
         msgEl.style.display = 'block';
         btn.disabled = true;
-      } else if (remainingLamports < STAKE_RENT_EXEMPT_MIN) {
-        msgEl.textContent = 'Original stake must retain at least ~0.003 XNT for rent-exempt minimum.';
+      } else if (remainingLamports < splitSourceReserve()) {
+        msgEl.textContent = 'Original stake must retain at least ' + fmtRentXnt(splitSourceReserve()) + ' XNT (its rent-exempt reserve).';
         msgEl.className = 'send-message error';
         msgEl.style.display = 'block';
         btn.disabled = true;
@@ -3190,12 +3196,13 @@ Please give me the diagnostic commands to run on my server so you can help me id
       const amount = parseFloat(document.getElementById('splitStakeAmountInput').value) || 0;
       const amountLamports = Math.floor(amount * 1e9);
       
-      if (amountLamports < STAKE_RENT_EXEMPT_MIN) {
+      const newAccountRent = await fetchRentExemptLamports(STAKE_ACCOUNT_SPACE);
+      if (amountLamports < newAccountRent) {
         showSplitStakeMessage('Split amount too small.', 'error');
         return;
       }
       
-      if (splitStakeBalanceLamports - amountLamports < STAKE_RENT_EXEMPT_MIN) {
+      if (splitStakeBalanceLamports - amountLamports < splitSourceReserve()) {
         showSplitStakeMessage('Original stake would be too small.', 'error');
         return;
       }
@@ -3215,8 +3222,8 @@ Please give me the diagnostic commands to run on my server so you can help me id
         const stakeAccountSize = StakeProgram.space;
         console.log('StakeProgram.space:', stakeAccountSize);
         
-        // Get rent-exempt minimum for a stake account
-        const rentExemptMinimum = await connection.getMinimumBalanceForRentExemption(stakeAccountSize);
+        // Rent-exempt minimum for the new stake account (core.js helper: RPC, cached; formula if it fails)
+        const rentExemptMinimum = await fetchRentExemptLamports(stakeAccountSize);
         console.log('Rent exempt minimum:', rentExemptMinimum);
         
         // Get recent blockhash
@@ -3899,7 +3906,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
       // sysvar — only 9% of network active stake can deactivate per epoch, so
       // a single account's cooldown can stretch over multiple epochs.
       const totalLamports = stake.lamports;
-      const rentExemptLamports = 2282880;
+      const rentExemptLamports = stakeReserveLamports(stake);   // the account's own recorded reserve
       
       // Fall back gracefully if activation data didn't load (older RPC, etc.)
       const activeLamports   = stake.activeLamports   ?? 0;
@@ -4556,7 +4563,8 @@ Please give me the diagnostic commands to run on my server so you can help me id
 
     // Create Stake Modal State
     let createStakeWalletBalanceLamports = 0;
-    const STAKE_ACCOUNT_RENT = 2282880; // ~0.00228 XNT rent-exempt minimum for stake account
+    // The new account's rent: stakeAccountRentLamports() (core.js), asked from the RPC when the modal
+    // opens; confirmCreateStake (wallet-tx.js) asks again before it builds the transaction.
 
     function initiateCreateStake() {
       if (!walletPublicKey) {
@@ -4589,8 +4597,9 @@ Please give me the diagnostic commands to run on my server so you can help me id
       document.getElementById('createStakeConfirmBtn').onclick = confirmCreateStake;
       document.getElementById('createStakeCancelBtn').textContent = 'Cancel';
       
-      // Fetch wallet balance
+      // Fetch wallet balance, and the rent for the new account (the summary is redrawn once it is known)
       fetchCreateStakeWalletBalance();
+      fetchRentExemptLamports(STAKE_ACCOUNT_SPACE).then(() => updateCreateStakeSummary(), () => {});
       
       // Show modal
       document.getElementById('createStakeModal').style.display = 'flex';
@@ -4633,7 +4642,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
       if (createStakeWalletBalanceLamports <= 0) return;
       
       // Reserve rent + fees
-      const reserveForRentAndFees = STAKE_ACCOUNT_RENT + 10000000; // rent + 0.01 XNT for fees
+      const reserveForRentAndFees = stakeAccountRentLamports() + 10000000; // rent + 0.01 XNT for fees
       const availableLamports = Math.max(0, createStakeWalletBalanceLamports - reserveForRentAndFees);
       const amountLamports = Math.floor(availableLamports * (percentage / 100));
       
@@ -4644,7 +4653,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
     function updateCreateStakeSummary() {
       const input = document.getElementById('createStakeAmountInput');
       const amount = parseFloat(input.value) || 0;
-      const rent = lamportsToXNT(STAKE_ACCOUNT_RENT);
+      const rent = lamportsToXNT(stakeAccountRentLamports());
       const fee = 0.000005;
       const total = amount + rent + fee;
       
