@@ -8,16 +8,13 @@
 
 > **Start here next session (as of 2026-12-05, end of session 21):**
 > A0. **Session 21 (2026-12-05): Fleet Health showed a stale epoch and mixed skip numbers; fixed in the site
->    and the Telegram bot** (Session Log + §4 "Leader-slot production"). If the push is not on GitHub yet:
->    `git add -A && git commit` + push (10 files: `js/core.js`, `js/delegation.js`, `js/fleet.js`,
->    `js/network-live.js`, `scripts/alerts-bot.js`, `scripts/test-alerts-bot.js`, `scripts/c2-tests/` ×4 incl.
->    the new `fleet-skip-test.js`). **First thing next session:** CI green on it; the live site's Data Center
->    bar shows the current epoch and each row's `n/m slots` equals `getBlockProduction({identity, commitment:
->    'finalized'})` (built-in pane, test portfolio in the pane only); the alerts bot picks the change up at its
->    next loop restart (≤ 5 h 45 min) — after that a skip alert ends with "· cluster x.xx%" (this epoch), not
->    "· network avg". Bots healthy over 11-21 → 12-05 (see the session 21 log for the 11-29 GitHub outage and
->    the one rewards file the data check held back on 12-02). Open small item: upload a file the data check
->    holds back as a workflow artifact, so the next one can be inspected (the 12-02 one is gone).
+>    and the Telegram bot** (Session Log + §4 "Leader-slot production"). Pushed as `4d82f758`, CI #15 green,
+>    **live-verified** (built-in pane, its own test portfolio, storage restored): bar Epoch 466, every row equal to
+>    `getBlockProduction({identity, commitment: 'finalized'})` over the same range, cluster 0.18 %, the 2-min
+>    refresh moved the range on without a reload, console clean. **First thing next session:** the alerts bot runs
+>    the new code from its first loop restart after the push (run #516 started 12-05 15:03 UTC → restart ~20:50
+>    UTC); check that run's log has no `RPC check failed`, and the next skip alert ends with "· cluster x.xx%".
+>    Open small item: upload a file the data check holds back as a workflow artifact (the 12-02 one is gone).
 > A. **Audit 2026-11-17: work from it, in its order.** The full report (31 findings, P0–P4, action
 >    plan, implementation notes) is **private**: `private/AUDIT-2026-11-17.md` in the X1VHQ folder
 >    (gitignored; never commit it, because the repo and the site are public and several findings are
@@ -2358,6 +2355,12 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
   equal to a direct read right after. Epoch 466's first slot 98,110,112 = 262,112 + (466 − 13) × 216,000.
 - Moved to the Mac as a patch (`Claude outputs/fleet-skip-fix.patch`, `git apply --check` first); sha256 of
   all 10 files equal on both sides.
+- Pushed by Shaka as `4d82f758`; Pages deployed in 24 s, CI #15 green (4 m 46 s). **Live-verified** in a fresh
+  built-in pane tab (changed files fetched with `cache:'reload'`; the pane's own portfolio Shaka_Vibes_1–5, nothing
+  written except the Details toggle, removed afterwards): bar Epoch 466 (the snapshot in memory says 465), rows
+  _1 0/136, _2 2/144 1.39 % "· cluster 0.18%", _3 0/136, _4/_5 delinquent with no leader slots; each equal to a
+  per-identity finalized call over 98,110,112…98,195,980, cluster 157 of 85,869. After 2 min the board re-read
+  on its own (one call; _1 0/140, range to 98,196,303; again equal to the RPC). Console: no errors.
 - Lesson: a number on screen and the label next to it ("this epoch", "Epoch") must come from the same
   response. The Program snapshot describes the last completed epoch and is an hourly file — never combine it
   with a live reading, and never keep a copy of an hourly file for the life of a tab.
