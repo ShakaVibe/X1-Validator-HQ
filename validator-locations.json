@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-06T04:03:09.749Z",
-  "totalNodes": 328,
-  "totalLocations": 324,
+  "lastUpdated": "2026-12-06T06:03:10.212Z",
+  "totalNodes": 327,
+  "totalLocations": 323,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -331,13 +331,6 @@
       "city": "Roubaix",
       "lat": 50.6924,
       "lon": 3.20113
-    },
-    "74.50.65.202": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Teterboro",
-      "lat": 40.866,
-      "lon": -74.0544
     },
     "104.204.140.254": {
       "country": "Germany",
@@ -2273,25 +2266,33 @@
     }
   },
   "countries": {
+    "FR": {
+      "name": "France",
+      "count": 22
+    },
     "US": {
       "name": "United States",
-      "count": 140
+      "count": 139
     },
-    "PL": {
-      "name": "Poland",
-      "count": 47
+    "KE": {
+      "name": "Kenya",
+      "count": 7
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 14
     },
     "FI": {
       "name": "Finland",
       "count": 52
     },
-    "FR": {
-      "name": "France",
-      "count": 22
-    },
     "DE": {
       "name": "Germany",
       "count": 28
+    },
+    "PL": {
+      "name": "Poland",
+      "count": 47
     },
     "NL": {
       "name": "The Netherlands",
@@ -2304,14 +2305,6 @@
     "GB": {
       "name": "United Kingdom",
       "count": 3
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     }
   }
 }
