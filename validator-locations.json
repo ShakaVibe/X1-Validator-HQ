@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-06T10:03:07.451Z",
-  "totalNodes": 326,
-  "totalLocations": 322,
+  "lastUpdated": "2026-12-06T12:03:09.992Z",
+  "totalNodes": 324,
+  "totalLocations": 320,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -947,13 +947,6 @@
       "city": "Englewood Cliffs",
       "lat": 40.8854,
       "lon": -73.9524
-    },
-    "157.180.1.199": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
     },
     "107.181.252.222": {
       "country": "United States",
@@ -2208,13 +2201,6 @@
       "lat": 40.7862,
       "lon": -74.0743
     },
-    "162.245.187.106": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7824,
-      "lon": -74.0711
-    },
     "54.36.175.71": {
       "country": "Poland",
       "countryCode": "PL",
@@ -2261,7 +2247,7 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 138
+      "count": 137
     },
     "PL": {
       "name": "Poland",
@@ -2269,11 +2255,11 @@
     },
     "FI": {
       "name": "Finland",
-      "count": 52
+      "count": 51
     },
-    "FR": {
-      "name": "France",
-      "count": 22
+    "CA": {
+      "name": "Canada",
+      "count": 14
     },
     "DE": {
       "name": "Germany",
@@ -2283,21 +2269,21 @@
       "name": "The Netherlands",
       "count": 11
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
-    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
+    "FR": {
+      "name": "France",
+      "count": 22
     },
     "KE": {
       "name": "Kenya",
       "count": 7
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
