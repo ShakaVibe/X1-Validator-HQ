@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-07T18:03:25.173Z",
-  "totalNodes": 326,
-  "totalLocations": 322,
+  "lastUpdated": "2026-12-07T20:03:13.455Z",
+  "totalNodes": 327,
+  "totalLocations": 323,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2256,48 +2256,55 @@
       "city": "Fröndenberg",
       "lat": 51.4728,
       "lon": 7.7583
+    },
+    "64.20.40.14": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Secaucus",
+      "lat": 40.7862,
+      "lon": -74.0743
     }
   },
   "countries": {
-    "US": {
-      "name": "United States",
-      "count": 137
-    },
-    "PL": {
-      "name": "Poland",
-      "count": 47
-    },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 29
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 11
-    },
-    "GB": {
-      "name": "United Kingdom",
-      "count": 3
-    },
     "FR": {
       "name": "France",
       "count": 22
+    },
+    "US": {
+      "name": "United States",
+      "count": 138
     },
     "KE": {
       "name": "Kenya",
       "count": 7
     },
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "FI": {
+      "name": "Finland",
+      "count": 52
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 29
+    },
+    "PL": {
+      "name": "Poland",
+      "count": 47
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 11
+    },
     "SE": {
       "name": "Sweden",
       "count": 4
+    },
+    "GB": {
+      "name": "United Kingdom",
+      "count": 3
     }
   }
 }
