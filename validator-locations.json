@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-09T20:03:10.601Z",
-  "totalNodes": 329,
-  "totalLocations": 324,
+  "lastUpdated": "2026-12-09T21:23:41.228Z",
+  "totalNodes": 328,
+  "totalLocations": 323,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -569,13 +569,6 @@
       "city": "Helsinki",
       "lat": 60.1719,
       "lon": 24.9347
-    },
-    "104.37.190.234": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0743
     },
     "51.91.107.60": {
       "country": "France",
@@ -2279,7 +2272,7 @@
     },
     "US": {
       "name": "United States",
-      "count": 137
+      "count": 136
     },
     "KE": {
       "name": "Kenya",
