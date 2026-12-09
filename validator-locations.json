@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-09T16:03:13.714Z",
-  "totalNodes": 330,
-  "totalLocations": 325,
+  "lastUpdated": "2026-12-09T18:03:14.652Z",
+  "totalNodes": 329,
+  "totalLocations": 324,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1634,13 +1634,6 @@
       "lat": 50.4777,
       "lon": 12.3649
     },
-    "209.159.154.82": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0743
-    },
     "149.50.110.100": {
       "country": "Poland",
       "countryCode": "PL",
@@ -2282,7 +2275,7 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 138
+      "count": 137
     },
     "PL": {
       "name": "Poland",
