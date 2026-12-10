@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-10T20:03:13.284Z",
-  "totalNodes": 325,
-  "totalLocations": 320,
+  "lastUpdated": "2026-12-10T22:03:08.910Z",
+  "totalNodes": 321,
+  "totalLocations": 316,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1025,13 +1025,6 @@
       "lat": 51.098,
       "lon": 17.0321
     },
-    "216.219.91.222": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "New York",
-      "lat": 40.7128,
-      "lon": -74.006
-    },
     "193.34.213.171": {
       "country": "Poland",
       "countryCode": "PL",
@@ -1977,13 +1970,6 @@
       "lat": 50.3986,
       "lon": 8.07958
     },
-    "69.10.55.50": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0749
-    },
     "178.162.232.145": {
       "country": "Germany",
       "countryCode": "DE",
@@ -2145,13 +2131,6 @@
       "lat": 40.8854,
       "lon": -73.9524
     },
-    "66.23.239.186": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0743
-    },
     "54.36.175.71": {
       "country": "Poland",
       "countryCode": "PL",
@@ -2193,13 +2172,6 @@
       "city": "Helsinki",
       "lat": 60.1719,
       "lon": 24.9347
-    },
-    "64.20.40.14": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0743
     },
     "78.159.109.218": {
       "country": "Germany",
@@ -2245,21 +2217,33 @@
     }
   },
   "countries": {
+    "FR": {
+      "name": "France",
+      "count": 21
+    },
     "US": {
       "name": "United States",
-      "count": 136
+      "count": 132
     },
-    "PL": {
-      "name": "Poland",
-      "count": 47
+    "KE": {
+      "name": "Kenya",
+      "count": 7
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 14
     },
     "FI": {
       "name": "Finland",
       "count": 52
     },
-    "FR": {
-      "name": "France",
-      "count": 21
+    "DE": {
+      "name": "Germany",
+      "count": 29
+    },
+    "PL": {
+      "name": "Poland",
+      "count": 47
     },
     "NL": {
       "name": "The Netherlands",
@@ -2269,21 +2253,9 @@
       "name": "Sweden",
       "count": 4
     },
-    "DE": {
-      "name": "Germany",
-      "count": 29
-    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     }
   }
 }
