@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-10T18:03:15.023Z",
-  "totalNodes": 326,
-  "totalLocations": 321,
+  "lastUpdated": "2026-12-10T20:03:13.284Z",
+  "totalNodes": 325,
+  "totalLocations": 320,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2194,13 +2194,6 @@
       "lat": 60.1719,
       "lon": 24.9347
     },
-    "91.198.137.15": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Fröndenberg",
-      "lat": 51.4728,
-      "lon": 7.7583
-    },
     "64.20.40.14": {
       "country": "United States",
       "countryCode": "US",
@@ -2278,7 +2271,7 @@
     },
     "DE": {
       "name": "Germany",
-      "count": 30
+      "count": 29
     },
     "GB": {
       "name": "United Kingdom",
