@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-10T10:30:38.567Z",
-  "totalNodes": 327,
-  "totalLocations": 323,
+  "lastUpdated": "2026-12-10T12:03:08.684Z",
+  "totalNodes": 326,
+  "totalLocations": 322,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1795,13 +1795,6 @@
       "lat": 40.5247,
       "lon": -111.8638
     },
-    "95.156.230.93": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Hamburg",
-      "lat": 53.6498,
-      "lon": 10.0844
-    },
     "149.50.116.21": {
       "country": "Poland",
       "countryCode": "PL",
@@ -2282,10 +2275,6 @@
       "name": "France",
       "count": 21
     },
-    "DE": {
-      "name": "Germany",
-      "count": 30
-    },
     "NL": {
       "name": "The Netherlands",
       "count": 12
@@ -2293,6 +2282,10 @@
     "SE": {
       "name": "Sweden",
       "count": 4
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 29
     },
     "GB": {
       "name": "United Kingdom",
