@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-10T12:03:08.684Z",
+  "lastUpdated": "2026-12-10T14:03:12.393Z",
   "totalNodes": 326,
-  "totalLocations": 322,
+  "totalLocations": 321,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2236,13 +2236,6 @@
       "lat": 49.4527,
       "lon": 11.0783
     },
-    "158.69.52.28": {
-      "country": "Canada",
-      "countryCode": "CA",
-      "city": "Montreal",
-      "lat": 45.5075,
-      "lon": -73.5887
-    },
     "45.131.114.66": {
       "country": "The Netherlands",
       "countryCode": "NL",
@@ -2285,7 +2278,7 @@
     },
     "DE": {
       "name": "Germany",
-      "count": 29
+      "count": 30
     },
     "GB": {
       "name": "United Kingdom",
@@ -2293,7 +2286,7 @@
     },
     "CA": {
       "name": "Canada",
-      "count": 15
+      "count": 14
     },
     "KE": {
       "name": "Kenya",
