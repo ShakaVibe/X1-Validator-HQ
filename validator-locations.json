@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-10T08:03:10.320Z",
+  "lastUpdated": "2026-12-10T10:03:13.238Z",
   "totalNodes": 327,
-  "totalLocations": 322,
+  "totalLocations": 323,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2256,12 +2256,19 @@
       "city": "Amsterdam",
       "lat": 52.3676,
       "lon": 4.90414
+    },
+    "23.146.144.62": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Philadelphia",
+      "lat": 39.9598,
+      "lon": -75.1607
     }
   },
   "countries": {
     "US": {
       "name": "United States",
-      "count": 135
+      "count": 136
     },
     "PL": {
       "name": "Poland",
@@ -2277,7 +2284,7 @@
     },
     "DE": {
       "name": "Germany",
-      "count": 31
+      "count": 30
     },
     "NL": {
       "name": "The Netherlands",
