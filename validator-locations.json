@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-10T16:03:13.697Z",
+  "lastUpdated": "2026-12-10T18:03:15.023Z",
   "totalNodes": 326,
   "totalLocations": 321,
   "locations": {
@@ -1725,13 +1725,6 @@
       "lat": 60.1719,
       "lon": 24.9347
     },
-    "65.108.236.21": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
-    },
     "65.108.71.178": {
       "country": "Finland",
       "countryCode": "FI",
@@ -1915,13 +1908,6 @@
       "lon": 24.9347
     },
     "65.108.71.181": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
-    },
-    "65.108.236.57": {
       "country": "Finland",
       "countryCode": "FI",
       "city": "Helsinki",
@@ -2249,36 +2235,38 @@
       "city": "Philadelphia",
       "lat": 39.9598,
       "lon": -75.1607
+    },
+    "65.108.200.136": {
+      "country": "Finland",
+      "countryCode": "FI",
+      "city": "Helsinki",
+      "lat": 60.1719,
+      "lon": 24.9347
+    },
+    "65.108.200.186": {
+      "country": "Finland",
+      "countryCode": "FI",
+      "city": "Helsinki",
+      "lat": 60.1719,
+      "lon": 24.9347
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 21
-    },
     "US": {
       "name": "United States",
       "count": 136
     },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
+    "PL": {
+      "name": "Poland",
+      "count": 47
     },
     "FI": {
       "name": "Finland",
       "count": 52
     },
-    "DE": {
-      "name": "Germany",
-      "count": 30
-    },
-    "PL": {
-      "name": "Poland",
-      "count": 47
+    "FR": {
+      "name": "France",
+      "count": 21
     },
     "NL": {
       "name": "The Netherlands",
@@ -2288,9 +2276,21 @@
       "name": "Sweden",
       "count": 4
     },
+    "DE": {
+      "name": "Germany",
+      "count": 30
+    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
