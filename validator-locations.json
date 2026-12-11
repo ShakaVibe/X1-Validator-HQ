@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-11T18:03:08.299Z",
+  "lastUpdated": "2026-12-11T20:03:10.377Z",
   "totalNodes": 321,
   "totalLocations": 316,
   "locations": {
@@ -1683,13 +1683,6 @@
       "lat": 60.1719,
       "lon": 24.9347
     },
-    "65.108.236.39": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
-    },
     "69.10.41.46": {
       "country": "United States",
       "countryCode": "US",
@@ -1705,13 +1698,6 @@
       "lon": 24.9347
     },
     "65.108.200.141": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
-    },
-    "65.108.236.19": {
       "country": "Finland",
       "countryCode": "FI",
       "city": "Helsinki",
@@ -2214,6 +2200,20 @@
       "city": "Frankfurt am Main",
       "lat": 50.097,
       "lon": 8.63004
+    },
+    "65.108.71.147": {
+      "country": "Finland",
+      "countryCode": "FI",
+      "city": "Helsinki",
+      "lat": 60.1719,
+      "lon": 24.9347
+    },
+    "65.108.71.148": {
+      "country": "Finland",
+      "countryCode": "FI",
+      "city": "Helsinki",
+      "lat": 60.1719,
+      "lon": 24.9347
     }
   },
   "countries": {
