@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-11T08:03:12.410Z",
-  "totalNodes": 321,
-  "totalLocations": 315,
+  "lastUpdated": "2026-12-11T10:03:08.405Z",
+  "totalNodes": 322,
+  "totalLocations": 316,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2207,6 +2207,13 @@
       "city": "Roubaix",
       "lat": 50.6924,
       "lon": 3.20113
+    },
+    "178.162.232.34": {
+      "country": "Germany",
+      "countryCode": "DE",
+      "city": "Frankfurt am Main",
+      "lat": 50.097,
+      "lon": 8.63004
     }
   },
   "countries": {
@@ -2236,7 +2243,7 @@
     },
     "DE": {
       "name": "Germany",
-      "count": 29
+      "count": 30
     },
     "GB": {
       "name": "United Kingdom",
