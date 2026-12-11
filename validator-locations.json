@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-11T04:03:08.810Z",
+  "lastUpdated": "2026-12-11T05:58:45.405Z",
   "totalNodes": 321,
   "totalLocations": 316,
   "locations": {
@@ -2187,13 +2187,6 @@
       "lat": 49.4527,
       "lon": 11.0783
     },
-    "45.131.114.66": {
-      "country": "The Netherlands",
-      "countryCode": "NL",
-      "city": "Amsterdam",
-      "lat": 52.3676,
-      "lon": 4.90414
-    },
     "23.146.144.62": {
       "country": "United States",
       "countryCode": "US",
@@ -2214,6 +2207,13 @@
       "city": "Helsinki",
       "lat": 60.1719,
       "lon": 24.9347
+    },
+    "176.31.226.20": {
+      "country": "France",
+      "countryCode": "FR",
+      "city": "Roubaix",
+      "lat": 50.6924,
+      "lon": 3.20113
     }
   },
   "countries": {
@@ -2231,11 +2231,11 @@
     },
     "FR": {
       "name": "France",
-      "count": 21
+      "count": 22
     },
     "NL": {
       "name": "The Netherlands",
-      "count": 12
+      "count": 11
     },
     "SE": {
       "name": "Sweden",
