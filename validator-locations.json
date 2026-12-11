@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-11T22:03:08.905Z",
-  "totalNodes": 321,
-  "totalLocations": 316,
+  "lastUpdated": "2026-12-11T23:44:45.704Z",
+  "totalNodes": 319,
+  "totalLocations": 315,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1725,13 +1725,6 @@
       "lat": 39.9522,
       "lon": -75.1647
     },
-    "185.191.118.190": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Frankfurt am Main",
-      "lat": 50.1169,
-      "lon": 8.6837
-    },
     "84.32.70.109": {
       "country": "United States",
       "countryCode": "US",
@@ -2221,6 +2214,14 @@
       "name": "United States",
       "count": 132
     },
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 11
+    },
     "PL": {
       "name": "Poland",
       "count": 47
@@ -2233,29 +2234,21 @@
       "name": "France",
       "count": 22
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 11
-    },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
-    },
     "DE": {
       "name": "Germany",
-      "count": 29
+      "count": 27
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
