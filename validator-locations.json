@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-12T14:03:13.060Z",
-  "totalNodes": 319,
-  "totalLocations": 315,
+  "lastUpdated": "2026-12-12T14:55:29.727Z",
+  "totalNodes": 318,
+  "totalLocations": 314,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1326,13 +1326,6 @@
       "lat": 50.0433,
       "lon": 18.6828
     },
-    "75.119.157.71": {
-      "country": "France",
-      "countryCode": "FR",
-      "city": "Lauterbourg",
-      "lat": 48.9742,
-      "lon": 8.1851
-    },
     "173.214.172.174": {
       "country": "United States",
       "countryCode": "US",
@@ -2232,7 +2225,7 @@
     },
     "FR": {
       "name": "France",
-      "count": 22
+      "count": 21
     },
     "GB": {
       "name": "United Kingdom",
