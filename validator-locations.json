@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-13T04:03:08.001Z",
-  "totalNodes": 318,
-  "totalLocations": 314,
+  "lastUpdated": "2026-12-13T06:03:19.201Z",
+  "totalNodes": 316,
+  "totalLocations": 312,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1718,20 +1718,6 @@
       "lat": 39.9522,
       "lon": -75.1647
     },
-    "84.32.70.109": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Chicago",
-      "lat": 41.8483,
-      "lon": -87.6517
-    },
-    "84.32.70.205": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Chicago",
-      "lat": 41.8483,
-      "lon": -87.6517
-    },
     "38.58.177.101": {
       "country": "United States",
       "countryCode": "US",
@@ -2205,7 +2191,7 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 132
+      "count": 130
     },
     "PL": {
       "name": "Poland",
