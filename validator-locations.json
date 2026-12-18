@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-18T08:29:22.189Z",
+  "lastUpdated": "2026-12-18T10:03:16.840Z",
   "totalNodes": 314,
   "totalLocations": 309,
   "locations": {
@@ -2192,10 +2192,6 @@
       "name": "France",
       "count": 20
     },
-    "GB": {
-      "name": "United Kingdom",
-      "count": 3
-    },
     "DE": {
       "name": "Germany",
       "count": 26
@@ -2203,6 +2199,10 @@
     "KE": {
       "name": "Kenya",
       "count": 7
+    },
+    "GB": {
+      "name": "United Kingdom",
+      "count": 3
     },
     "SE": {
       "name": "Sweden",
