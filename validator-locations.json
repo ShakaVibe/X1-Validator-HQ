@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-18T02:03:29.935Z",
-  "totalNodes": 315,
-  "totalLocations": 310,
+  "lastUpdated": "2026-12-18T04:03:31.637Z",
+  "totalNodes": 314,
+  "totalLocations": 309,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1445,13 +1445,6 @@
       "lat": 44.2824,
       "lon": -88.2747
     },
-    "104.250.143.66": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Pleasant View",
-      "lat": 41.3072,
-      "lon": -111.992
-    },
     "159.195.198.168": {
       "country": "Germany",
       "countryCode": "DE",
@@ -2175,45 +2168,45 @@
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 20
-    },
     "US": {
       "name": "United States",
-      "count": 129
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
+      "count": 128
     },
     "CA": {
       "name": "Canada",
       "count": 14
     },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 26
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "PL": {
       "name": "Poland",
       "count": 48
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+    "FI": {
+      "name": "Finland",
+      "count": 52
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "FR": {
+      "name": "France",
+      "count": 20
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 26
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
