@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-19T20:03:17.523Z",
+  "lastUpdated": "2026-12-19T22:03:12.976Z",
   "totalNodes": 312,
   "totalLocations": 307,
   "locations": {
@@ -2131,68 +2131,68 @@
       "lat": 52.352,
       "lon": 4.9392
     },
-    "185.189.46.20": {
-      "country": "Sweden",
-      "countryCode": "SE",
-      "city": "Stockholm",
-      "lat": 59.3287,
-      "lon": 18.0717
+    "45.139.134.57": {
+      "country": "Germany",
+      "countryCode": "DE",
+      "city": "Hattersheim",
+      "lat": 50.0734,
+      "lon": 8.4828
     },
-    "84.32.49.204": {
-      "country": "Sweden",
-      "countryCode": "SE",
-      "city": "Stockholm",
-      "lat": 59.3287,
-      "lon": 18.0717
+    "45.139.135.57": {
+      "country": "Germany",
+      "countryCode": "DE",
+      "city": "Rüsselsheim am Main",
+      "lat": 49.9874,
+      "lon": 8.4232
     },
-    "185.189.46.22": {
-      "country": "Sweden",
-      "countryCode": "SE",
-      "city": "Stockholm",
-      "lat": 59.3287,
-      "lon": 18.0717
+    "104.204.140.254": {
+      "country": "Germany",
+      "countryCode": "DE",
+      "city": "Fechenheim",
+      "lat": 50.121,
+      "lon": 8.747
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 20
-    },
     "US": {
       "name": "United States",
       "count": 126
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     },
     "CA": {
       "name": "Canada",
       "count": 14
     },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 23
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "PL": {
       "name": "Poland",
       "count": 48
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 7
+    "FI": {
+      "name": "Finland",
+      "count": 52
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+    "FR": {
+      "name": "France",
+      "count": 20
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 26
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
