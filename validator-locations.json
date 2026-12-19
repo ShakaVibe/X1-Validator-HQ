@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-19T00:03:19.948Z",
+  "lastUpdated": "2026-12-19T01:25:33.311Z",
   "totalNodes": 314,
   "totalLocations": 309,
   "locations": {
@@ -79,13 +79,6 @@
       "city": "Secaucus",
       "lat": 40.7862,
       "lon": -74.0743
-    },
-    "45.139.134.57": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Hattersheim",
-      "lat": 50.0845,
-      "lon": 8.4719
     },
     "51.222.104.113": {
       "country": "Canada",
@@ -898,13 +891,6 @@
       "city": "Amsterdam",
       "lat": 52.3676,
       "lon": 4.90414
-    },
-    "45.139.135.57": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Rüsselsheim am Main",
-      "lat": 49.9874,
-      "lon": 8.4232
     },
     "149.50.116.11": {
       "country": "Poland",
@@ -2165,6 +2151,20 @@
       "city": "Stockholm",
       "lat": 59.3287,
       "lon": 18.0717
+    },
+    "84.32.49.204": {
+      "country": "Sweden",
+      "countryCode": "SE",
+      "city": "Stockholm",
+      "lat": 59.3287,
+      "lon": 18.0717
+    },
+    "185.189.46.22": {
+      "country": "Sweden",
+      "countryCode": "SE",
+      "city": "Stockholm",
+      "lat": 59.3287,
+      "lon": 18.0717
     }
   },
   "countries": {
@@ -2190,19 +2190,19 @@
     },
     "DE": {
       "name": "Germany",
-      "count": 25
+      "count": 23
     },
     "PL": {
       "name": "Poland",
       "count": 48
     },
+    "SE": {
+      "name": "Sweden",
+      "count": 7
+    },
     "NL": {
       "name": "The Netherlands",
       "count": 12
-    },
-    "SE": {
-      "name": "Sweden",
-      "count": 5
     },
     "GB": {
       "name": "United Kingdom",
