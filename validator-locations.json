@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-19T23:11:55.858Z",
-  "totalNodes": 312,
-  "totalLocations": 307,
+  "lastUpdated": "2026-12-20T00:03:27.928Z",
+  "totalNodes": 311,
+  "totalLocations": 306,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -184,13 +184,6 @@
       "city": "Englewood Cliffs",
       "lat": 40.8854,
       "lon": -73.9524
-    },
-    "64.20.36.102": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0743
     },
     "95.217.192.183": {
       "country": "Finland",
@@ -2156,15 +2149,7 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 126
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+      "count": 125
     },
     "PL": {
       "name": "Poland",
@@ -2178,21 +2163,29 @@
       "name": "France",
       "count": 20
     },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
+    },
     "DE": {
       "name": "Germany",
       "count": 26
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
