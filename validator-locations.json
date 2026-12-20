@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-20T20:03:18.589Z",
-  "totalNodes": 311,
-  "totalLocations": 306,
+  "lastUpdated": "2026-12-20T22:03:15.791Z",
+  "totalNodes": 307,
+  "totalLocations": 302,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1382,34 +1382,6 @@
       "lat": 44.2824,
       "lon": -88.2747
     },
-    "69.129.59.14": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Kaukauna",
-      "lat": 44.2824,
-      "lon": -88.2747
-    },
-    "69.129.59.13": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Kaukauna",
-      "lat": 44.2824,
-      "lon": -88.2747
-    },
-    "69.129.59.10": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Kaukauna",
-      "lat": 44.2824,
-      "lon": -88.2747
-    },
-    "69.129.59.12": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Kaukauna",
-      "lat": 44.2824,
-      "lon": -88.2747
-    },
     "159.195.198.168": {
       "country": "Germany",
       "countryCode": "DE",
@@ -2149,15 +2121,7 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 125
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+      "count": 121
     },
     "PL": {
       "name": "Poland",
@@ -2171,21 +2135,29 @@
       "name": "France",
       "count": 20
     },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
+    },
     "DE": {
       "name": "Germany",
       "count": 26
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
