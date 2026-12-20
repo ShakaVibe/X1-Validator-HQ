@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-20T05:20:26.754Z",
+  "lastUpdated": "2026-12-20T06:03:28.367Z",
   "totalNodes": 311,
   "totalLocations": 306,
   "locations": {
@@ -2151,14 +2151,6 @@
       "name": "United States",
       "count": 125
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
-    },
     "PL": {
       "name": "Poland",
       "count": 48
@@ -2171,21 +2163,29 @@
       "name": "France",
       "count": 20
     },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
+    },
     "DE": {
       "name": "Germany",
       "count": 26
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
