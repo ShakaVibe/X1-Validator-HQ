@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-20T23:42:23.450Z",
-  "totalNodes": 307,
-  "totalLocations": 302,
+  "lastUpdated": "2026-12-21T00:03:15.283Z",
+  "totalNodes": 306,
+  "totalLocations": 301,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -93,13 +93,6 @@
       "city": "Los Angeles",
       "lat": 34.0549,
       "lon": -118.243
-    },
-    "66.45.225.90": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Teterboro",
-      "lat": 40.866,
-      "lon": -74.0544
     },
     "74.50.76.2": {
       "country": "United States",
@@ -2121,7 +2114,15 @@
   "countries": {
     "US": {
       "name": "United States",
-      "count": 121
+      "count": 120
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "PL": {
       "name": "Poland",
@@ -2135,29 +2136,21 @@
       "name": "France",
       "count": 20
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
-    },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
-    },
     "DE": {
       "name": "Germany",
       "count": 26
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
