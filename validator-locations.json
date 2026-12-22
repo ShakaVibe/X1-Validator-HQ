@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-21T23:06:54.123Z",
-  "totalNodes": 306,
-  "totalLocations": 301,
+  "lastUpdated": "2026-12-22T00:04:01.097Z",
+  "totalNodes": 310,
+  "totalLocations": 305,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2109,48 +2109,76 @@
       "city": "Fechenheim",
       "lat": 50.121,
       "lon": 8.747
+    },
+    "69.129.59.14": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Salem",
+      "lat": 37.2645,
+      "lon": -88.2442
+    },
+    "69.129.59.13": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Salem",
+      "lat": 37.2645,
+      "lon": -88.2442
+    },
+    "69.129.59.12": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Salem",
+      "lat": 37.2645,
+      "lon": -88.2442
+    },
+    "69.129.59.10": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Salem",
+      "lat": 37.2645,
+      "lon": -88.2442
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 20
-    },
     "US": {
       "name": "United States",
-      "count": 120
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
+      "count": 124
     },
     "CA": {
       "name": "Canada",
       "count": 14
     },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 26
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "PL": {
       "name": "Poland",
       "count": 48
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+    "FI": {
+      "name": "Finland",
+      "count": 52
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "FR": {
+      "name": "France",
+      "count": 20
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 26
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
