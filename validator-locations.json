@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-23T12:03:18.598Z",
-  "totalNodes": 309,
-  "totalLocations": 304,
+  "lastUpdated": "2026-12-23T14:03:17.951Z",
+  "totalNodes": 308,
+  "totalLocations": 303,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1305,13 +1305,6 @@
       "lat": 52.2065,
       "lon": 21.0249
     },
-    "65.108.127.100": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
-    },
     "104.250.159.138": {
       "country": "United States",
       "countryCode": "US",
@@ -2133,45 +2126,45 @@
     }
   },
   "countries": {
-    "US": {
-      "name": "United States",
-      "count": 123
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
-    },
-    "PL": {
-      "name": "Poland",
-      "count": 48
-    },
     "FR": {
       "name": "France",
       "count": 21
     },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 25
+    "US": {
+      "name": "United States",
+      "count": 123
     },
     "KE": {
       "name": "Kenya",
       "count": 7
     },
-    "GB": {
-      "name": "United Kingdom",
-      "count": 3
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "FI": {
+      "name": "Finland",
+      "count": 51
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 25
+    },
+    "PL": {
+      "name": "Poland",
+      "count": 48
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "SE": {
       "name": "Sweden",
       "count": 4
+    },
+    "GB": {
+      "name": "United Kingdom",
+      "count": 3
     }
   }
 }
