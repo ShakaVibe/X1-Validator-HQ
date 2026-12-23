@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-23T18:03:22.004Z",
+  "lastUpdated": "2026-12-23T19:09:18.415Z",
   "totalNodes": 308,
   "totalLocations": 303,
   "locations": {
@@ -1109,13 +1109,6 @@
       "lat": 52.2297,
       "lon": 21.0122
     },
-    "65.109.115.254": {
-      "country": "Finland",
-      "countryCode": "FI",
-      "city": "Helsinki",
-      "lat": 60.1719,
-      "lon": 24.9347
-    },
     "104.250.128.58": {
       "country": "United States",
       "countryCode": "US",
@@ -2123,6 +2116,13 @@
       "city": "Wattrelos",
       "lat": 50.7012,
       "lon": 3.21501
+    },
+    "65.108.127.100": {
+      "country": "Finland",
+      "countryCode": "FI",
+      "city": "Helsinki",
+      "lat": 60.1719,
+      "lon": 24.9347
     }
   },
   "countries": {
