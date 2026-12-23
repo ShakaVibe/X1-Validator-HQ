@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-23T19:09:18.415Z",
+  "lastUpdated": "2026-12-23T20:03:42.185Z",
   "totalNodes": 308,
-  "totalLocations": 303,
+  "totalLocations": 302,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1480,13 +1480,6 @@
       "lat": 60.1719,
       "lon": 24.9347
     },
-    "46.4.81.146": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Falkenstein",
-      "lat": 50.4777,
-      "lon": 12.3649
-    },
     "149.50.110.100": {
       "country": "Poland",
       "countryCode": "PL",
@@ -2126,33 +2119,25 @@
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 21
-    },
     "US": {
       "name": "United States",
       "count": 123
     },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
+    "PL": {
+      "name": "Poland",
+      "count": 48
     },
     "FI": {
       "name": "Finland",
       "count": 51
     },
-    "DE": {
-      "name": "Germany",
-      "count": 25
+    "FR": {
+      "name": "France",
+      "count": 21
     },
-    "PL": {
-      "name": "Poland",
-      "count": 48
+    "CA": {
+      "name": "Canada",
+      "count": 14
     },
     "NL": {
       "name": "The Netherlands",
@@ -2162,9 +2147,17 @@
       "name": "Sweden",
       "count": 4
     },
+    "DE": {
+      "name": "Germany",
+      "count": 24
+    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
