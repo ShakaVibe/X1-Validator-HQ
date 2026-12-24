@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-24T17:21:09.854Z",
+  "lastUpdated": "2026-12-24T18:03:17.945Z",
   "totalNodes": 309,
-  "totalLocations": 299,
+  "totalLocations": 302,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -2095,12 +2095,33 @@
       "city": "Helsinki",
       "lat": 60.1719,
       "lon": 24.9347
+    },
+    "38.97.61.155": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Draper",
+      "lat": 40.5247,
+      "lon": -111.8638
+    },
+    "38.97.61.156": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Draper",
+      "lat": 40.5247,
+      "lon": -111.8638
+    },
+    "209.159.154.82": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Secaucus",
+      "lat": 40.7862,
+      "lon": -74.0743
     }
   },
   "countries": {
     "US": {
       "name": "United States",
-      "count": 121
+      "count": 124
     },
     "PL": {
       "name": "Poland",
