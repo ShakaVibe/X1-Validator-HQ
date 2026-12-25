@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-25T14:03:38.446Z",
+  "lastUpdated": "2026-12-25T15:50:08.086Z",
   "totalNodes": 309,
   "totalLocations": 302,
   "locations": {
@@ -2075,13 +2075,6 @@
       "lat": 37.2645,
       "lon": -88.2442
     },
-    "162.19.121.209": {
-      "country": "France",
-      "countryCode": "FR",
-      "city": "Wattrelos",
-      "lat": 50.7012,
-      "lon": 3.21501
-    },
     "65.108.127.100": {
       "country": "Finland",
       "countryCode": "FI",
@@ -2116,12 +2109,19 @@
       "city": "Secaucus",
       "lat": 40.7862,
       "lon": -74.0743
+    },
+    "74.50.90.178": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Englewood Cliffs",
+      "lat": 40.8854,
+      "lon": -73.9524
     }
   },
   "countries": {
     "US": {
       "name": "United States",
-      "count": 124
+      "count": 125
     },
     "CA": {
       "name": "Canada",
@@ -2135,13 +2135,13 @@
       "name": "Poland",
       "count": 48
     },
-    "FR": {
-      "name": "France",
-      "count": 21
-    },
     "FI": {
       "name": "Finland",
       "count": 52
+    },
+    "FR": {
+      "name": "France",
+      "count": 20
     },
     "DE": {
       "name": "Germany",
