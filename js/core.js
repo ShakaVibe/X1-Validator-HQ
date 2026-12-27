@@ -1812,7 +1812,7 @@
         const batchBody = chunk.map((absSlot, i) => ({
           jsonrpc: '2.0', id: i,
           method: 'getBlock',
-          params: [absSlot, { transactionDetails: 'none', rewards: false, maxSupportedTransactionVersion: 0 }]
+          params: [absSlot, { transactionDetails: 'none', rewards: false, maxSupportedTransactionVersion: 1 }]
         }));
         try {
           const batchResp = await fetch(RPC_URL, {

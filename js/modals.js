@@ -316,7 +316,7 @@
           const res = await rpcCall('getBlock', [trySlot, {
             transactionDetails: 'signatures',
             rewards: false,
-            maxSupportedTransactionVersion: 0,
+            maxSupportedTransactionVersion: 1,
           }]);
           if (res && Array.isArray(res.signatures) && res.signatures.length > 0) {
             return { slot: trySlot, signatures: res.signatures };

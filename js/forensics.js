@@ -1457,7 +1457,7 @@
             const chunk = slots.slice(i, i + BATCH);
             const body = chunk.map(s => ({
               jsonrpc: '2.0', id: s, method: 'getBlock',
-              params: [s, { encoding: 'json', transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: 0 }]
+              params: [s, { encoding: 'json', transactionDetails: 'signatures', rewards: false, maxSupportedTransactionVersion: 1 }]
             }));
             const res = await fetch(VP_RPC, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1546,7 +1546,7 @@
             for (let slot = s; slot <= hi; slot++) {
               body.push({
                 jsonrpc: '2.0', id: slot, method: 'getBlock',
-                params: [slot, { encoding: 'jsonParsed', transactionDetails: 'full', rewards: false, maxSupportedTransactionVersion: 0 }]
+                params: [slot, { encoding: 'jsonParsed', transactionDetails: 'full', rewards: false, maxSupportedTransactionVersion: 1 }]
               });
             }
             const res = await fetch(VP_RPC, {
@@ -1631,7 +1631,7 @@
                 const body = [];
                 for (let slot = s; slot <= hi; slot++) {
                   body.push({ jsonrpc: '2.0', id: slot, method: 'getBlock',
-                    params: [slot, { encoding: 'jsonParsed', transactionDetails: 'full', rewards: false, maxSupportedTransactionVersion: 0 }] });
+                    params: [slot, { encoding: 'jsonParsed', transactionDetails: 'full', rewards: false, maxSupportedTransactionVersion: 1 }] });
                 }
                 const res = await fetch(VP_RPC, {
                   method: 'POST', headers: { 'Content-Type': 'application/json' },
