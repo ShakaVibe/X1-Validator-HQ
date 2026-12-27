@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-27T12:03:20.847Z",
-  "totalNodes": 309,
-  "totalLocations": 301,
+  "lastUpdated": "2026-12-27T14:03:17.590Z",
+  "totalNodes": 308,
+  "totalLocations": 299,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1193,13 +1193,6 @@
       "lat": 52.352,
       "lon": 4.9392
     },
-    "213.25.37.212": {
-      "country": "Poland",
-      "countryCode": "PL",
-      "city": "Skórcz",
-      "lat": 53.7941,
-      "lon": 18.5156
-    },
     "167.114.209.111": {
       "country": "Canada",
       "countryCode": "CA",
@@ -1283,13 +1276,6 @@
       "city": "Salt Lake City",
       "lat": 40.7687,
       "lon": -111.886
-    },
-    "205.209.102.138": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Englewood Cliffs",
-      "lat": 40.8854,
-      "lon": -73.9524
     },
     "149.50.116.117": {
       "country": "Poland",
@@ -2112,45 +2098,45 @@
     }
   },
   "countries": {
-    "US": {
-      "name": "United States",
-      "count": 125
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
-    },
-    "PL": {
-      "name": "Poland",
-      "count": 48
-    },
-    "FI": {
-      "name": "Finland",
-      "count": 52
-    },
     "FR": {
       "name": "France",
       "count": 20
     },
-    "DE": {
-      "name": "Germany",
-      "count": 24
+    "US": {
+      "name": "United States",
+      "count": 124
     },
     "KE": {
       "name": "Kenya",
       "count": 7
     },
-    "GB": {
-      "name": "United Kingdom",
-      "count": 3
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "FI": {
+      "name": "Finland",
+      "count": 52
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 24
+    },
+    "PL": {
+      "name": "Poland",
+      "count": 48
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "SE": {
       "name": "Sweden",
       "count": 4
+    },
+    "GB": {
+      "name": "United Kingdom",
+      "count": 3
     }
   }
 }
