@@ -1,4 +1,4 @@
-name: CI
+name: Site Tests
 
 # Runs the test suites on every push by a person (audit 2026-11-17 #7).
 # The data bots do not trigger it: their commits carry "[skip ci]", which GitHub

@@ -111,7 +111,7 @@ const opened = (s, vote) => s.tab === 'lookupTab' && s.hash === '#/lookup/' + vo
     ({ vote } = await place(page, 40, 0.5));
     const y2 = await page.evaluate(() => scrollY);
     const [tab] = await Promise.all([ctx.waitForEvent('page'), cellOf(page, 40).click({ modifiers: ['ControlOrMeta'] })]);
-    await tab.waitForLoadState('domcontentloaded');
+    await tab.waitForURL(u => u.toString().endsWith('/#/lookup/' + vote), { timeout: 10000 }).catch(() => {});
     const stay = await page.evaluate(() => ({ hash: location.hash, y: scrollY }));
     check(tab.url().endsWith('/#/lookup/' + vote) && stay.hash === '#/terminal' && stay.y === y2, 'Ctrl/Cmd+click opens a new tab and leaves the Terminal alone', { url: tab.url(), stay, y2 });
     await ctx.close();
