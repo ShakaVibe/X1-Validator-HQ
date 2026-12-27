@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-27T10:03:30.490Z",
+  "lastUpdated": "2026-12-27T12:03:20.847Z",
   "totalNodes": 309,
-  "totalLocations": 302,
+  "totalLocations": 301,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -1221,13 +1221,6 @@
       "lat": 53.7941,
       "lon": 18.5156
     },
-    "213.25.37.214": {
-      "country": "Poland",
-      "countryCode": "PL",
-      "city": "Skórcz",
-      "lat": 53.7941,
-      "lon": 18.5156
-    },
     "38.147.104.84": {
       "country": "United States",
       "countryCode": "US",
@@ -2123,6 +2116,14 @@
       "name": "United States",
       "count": 125
     },
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
+    },
     "PL": {
       "name": "Poland",
       "count": 48
@@ -2135,29 +2136,21 @@
       "name": "France",
       "count": 20
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
-    },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
-    },
     "DE": {
       "name": "Germany",
       "count": 24
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
