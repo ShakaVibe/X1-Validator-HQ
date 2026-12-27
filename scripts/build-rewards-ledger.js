@@ -220,7 +220,10 @@ async function fetchEpochRewardDetails(rpc, addrs, epoch, opts) {
     const res = await rpc('getInflationReward', [sl, { epoch }]);
     sl.forEach((a, i) => {
       const r = Array.isArray(res) ? res[i] : null;
-      out[a] = (r && r.amount != null) ? { amount: r.amount, postBalance: r.postBalance == null ? null : r.postBalance, commission: r.commission == null ? null : r.commission } : null;
+      // X1 RPC switched getInflationReward from integer `commission` to `commissionBps` (basis points) at epoch 479.
+      // Prefer commissionBps when present so fractional rates (e.g. 2.5%) stay exact.
+      const comm = r && r.commissionBps != null ? r.commissionBps / 100 : (r && r.commission != null ? r.commission : null);
+      out[a] = (r && r.amount != null) ? { amount: r.amount, postBalance: r.postBalance == null ? null : r.postBalance, commission: comm } : null;
     });
   });
   return out;

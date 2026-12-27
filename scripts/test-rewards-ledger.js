@@ -21,6 +21,7 @@ let STAKES = [
 let CUR = 100;
 let STAKE_LAMPORTS = 859275122394151; // 859,275.122 XNT
 let INDEXED_MAX = 99; // newest epoch with rewards computed
+let BPS_FROM = Infinity; // epochs >= BPS_FROM return commission: null + commissionBps
 const calls = [];
 function rewardFor(addr, epoch) {
   if (epoch > INDEXED_MAX) return null;
@@ -51,7 +52,8 @@ function stakeReward(addr, epoch) {
   const amount = rewardFor(addr, epoch); if (amount == null) return null;
   const cr = creditsFor(ownerIndex(addr), epoch);
   const stake = Math.round(amount / (PV * cr * 0.9));
-  return { amount, epoch, commission: 10, postBalance: Math.round(stake * (addr === 'S2' ? 1.05 : 1)) + amount + RENT };
+  const commFields = epoch >= BPS_FROM ? { commission: null, commissionBps: 1000 } : { commission: 10 };
+  return { amount, epoch, ...commFields, postBalance: Math.round(stake * (addr === 'S2' ? 1.05 : 1)) + amount + RENT };
 }
 async function rpc(method, params) {
   calls.push(method);
@@ -174,5 +176,18 @@ const quiet = () => {};
   console.log('run 4 ok — getInflationReward calls:', rc4);
   assert(rc4 <= 3);
   assert.ok(L.pv.every(x => near(x, PV)) && !calls.includes('getMinimumBalanceForRentExemption'), 'known point values are reused: no rent lookup, no extra reward calls');
+  // Run 5: RPC returns commission: null + commissionBps (X1 epoch 479+ format).
+  // Backfills null pv entries without touching reward cells, and computes pv for new epochs.
+  BPS_FROM = 98;
+  const gapped = JSON.parse(JSON.stringify(L));
+  gapped.pv = [L.pv[0], null, null, null];
+  const L5a = await buildLedger(gapped, { rpc, epochs: 4, log: quiet, pvMinAccounts: 3 });
+  assert.ok(L5a.pv.length === 4 && L5a.pv.every(x => near(x, PV)), 'backfill of null pv with commissionBps: ' + L5a.pv);
+  assert.deepStrictEqual(L5a.validators[VOTES[0].addr].v, L.validators[VOTES[0].addr].v, 'reward cells untouched by commissionBps backfill');
+  CUR = 102; INDEXED_MAX = 101;
+  const L5b = await buildLedger(JSON.parse(JSON.stringify(L5a)), { rpc, epochs: 4, log: quiet, pvMinAccounts: 3 });
+  assert.deepStrictEqual(L5b.epochs, [98, 99, 100, 101]);
+  assert.ok(L5b.pv.length === 4 && L5b.pv.every(x => near(x, PV)), 'new epoch pv with commissionBps: ' + L5b.pv);
+  console.log('run 5 ok — commissionBps backfill and new epoch');
   console.log('ALL OK');
 })().catch(e => { console.error(e); process.exit(1); });
