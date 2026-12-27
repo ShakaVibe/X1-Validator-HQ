@@ -515,7 +515,7 @@
 
           return '<tr class="' + cls + '" data-search="' + esc(search) + '" data-default="' + i + '">' +
             '<td class="r dim" data-v="' + i + '">' + (i + 1) + '</td>' +
-            '<td class="m" data-v="' + esc(v.votePubkey) + '"><span class="pk">' + esc(voteShort) + '</span></td>' +
+            '<td class="m" data-v="' + esc(v.votePubkey) + '"><a class="pk" href="#/lookup/' + esc(v.votePubkey) + '">' + esc(voteShort) + '</a></td>' +
             '<td class="m id" data-v="' + esc(v.nodePubkey) + '" title="' + esc(v.nodePubkey) + '"><span class="pk dim">' + esc(idShort) + '</span></td>' +
             '<td class="name" data-v="' + esc(nameLower) + '"><span class="nm">' + nm + '</span> ' + x1 + '</td>' +
             '<td class="r dim" data-v="' + (v.commission ?? -1) + '">' + (v.commission ?? '') + '%</td>' +
@@ -806,6 +806,15 @@
           updateSortHeaders();
         }
 
+        // ── Click a vote account → Validator Lookup ──
+        // The cell is a plain link to #/lookup/<vote>: the Router opens it, Back returns to this
+        // row, Enter and "open in new tab" work. Only the scroll position needs help — without
+        // this, phones land halfway down the card. (After hashchange, so Back keeps the old one.)
+        tbody.addEventListener('click', e => {
+          if (!e.target.closest('a.pk') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          window.addEventListener('hashchange', () => document.getElementById('lookupTab').scrollIntoView(), { once: true });
+        });
+
         // ── Hover tooltip (per-validator stake breakdown) ──
         function fmtXNT(s, d) { return (Number(s) / 1e9).toLocaleString('en-US', { maximumFractionDigits: d ?? 2 }); }
         function renderTip(vote) {
@@ -862,6 +871,7 @@
             '</table>';
         }
         function positionTip(target) {
+          tip.style.maxHeight = '';
           const r = target.getBoundingClientRect();
           const tw = tip.offsetWidth, th = tip.offsetHeight;
           const margin = 8;
@@ -872,8 +882,14 @@
           if (r.right + 6 + tw > window.innerWidth - margin) {
             left = r.left - tw - 6;
             if (r.left - 6 - tw < margin) {
-              left = Math.max(margin, Math.min(window.innerWidth - tw - margin, r.left));
-              top  = r.bottom + 4;
+              // Narrow screen: no room beside the cell, so the box goes below or above it, on the
+              // roomier side and never over it — it would swallow the click / tap on the link.
+              tip.style.left = Math.max(margin, Math.min(window.innerWidth - tw - margin, r.left)) + 'px';
+              const below = window.innerHeight - margin - (r.bottom + 4), above = r.top - 4 - margin;
+              const up = tip.offsetHeight > below && above > below;
+              tip.style.maxHeight = Math.min(360, up ? above : below) + 'px';
+              tip.style.top = (up ? r.top - 4 - tip.offsetHeight : r.bottom + 4) + 'px';
+              return;
             }
           }
           if (r.top + th > window.innerHeight - margin) {

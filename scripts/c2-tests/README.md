@@ -200,6 +200,15 @@ header facts, Data Center diamonds. Without `delegation.json`: no minimum line, 
 Snapshot arriving late: the section is redrawn with the line. A hostile validator name stays text.
 375 px: no overflow, pills hidden, 2 columns. 29 checks.
 
+**Terminal vote account → Validator Lookup (2026-12-27)** — the Vote Account column in `js/terminal.js`:
+
+    node scripts/c2-tests/terminal-lookup-test.js "$PWD"
+
+Each address is a link to `#/lookup/<vote>`. Click, Enter and a phone tap open that validator from the
+top of the Lookup tab; Ctrl/Cmd+click opens a new tab; one Back returns to the same row. The hover
+tooltip still works, is gone after the jump and never covers the link on narrow screens. Text style,
+sorting and filtering unchanged.
+
 **Base rate (audit #9, 2026-11-18)** — `validatorBaseRatePct` / `networkBaseRatePct` in `js/core.js`:
 
     node scripts/c2-tests/base-rate-test.js "$PWD"

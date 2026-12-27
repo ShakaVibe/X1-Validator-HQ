@@ -11715,6 +11715,7 @@
     table.vt-data td.m { font-size: 10.5px; cursor: pointer; }
     table.vt-data td.m .pk { color: var(--accent-cyan); }
     table.vt-data td.m.id .pk { color: var(--vt-purple); opacity: 0.85; }
+    table.vt-data td.m a.pk { display: block; margin: -6px -10px; padding: 6px 10px; text-decoration: none; }  /* the whole cell is the link */
     table.vt-data td.m:hover .pk {
       text-decoration: underline;
       text-decoration-color: var(--accent-cyan);
