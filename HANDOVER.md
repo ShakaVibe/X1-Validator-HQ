@@ -6,7 +6,19 @@
 > At the **end of every session** Claude updates the Session Log, the To-Do list and any
 > notes below, so this file is always the single source of truth.
 
-> **Start here next session (as of 2026-12-05, end of session 21):**
+> **Start here next session (as of 2026-12-28, end of session 22):**
+> S22. **Session 22 (2026-12-26 to 12-28, worked by Shaka's X1 Val HQ assistant with Claude in the "X1 Val HQ tweaks"
+>    chat):** v1 transaction reads, the epoch-479 `commissionBps` rewards fix, Terminal vote links, CI renamed
+>    to **Site Tests**, a four-way audit (2026-12-28) and two fix batches, all pushed by Shaka's approval as
+>    `ShakaVibe`. Detail in the Session Log (2026-12-26 to 12-28) and §5 "Audit 2026-12-28".
+>    **First thing next session:** (1) check that the skip-rate window in `data/history.json` has grown toward 7
+>    epochs (it starts at 3–4 and should reach 7 about 3 epochs after `bdf965a7`); (2) decide on the held
+>    deploy-gate patch (`private/patches/x1vhq-batch2-deploy-gate.patch`, it only works after Settings → Pages →
+>    Source is switched to "GitHub Actions"); (3) the audit's public-folder item is still open, so read
+>    `private/AUDIT-2026-12-28.md` before touching `docs/`, `Claude outputs/` or this file's privacy notes;
+>    (4) `failed-lookups-test` is timing-flaky (fixed delays), so fix it first in batch 3.
+
+> **Previous start-here (as of 2026-12-05, end of session 21):**
 > A0. **Session 21 (2026-12-05): Fleet Health showed a stale epoch and mixed skip numbers; fixed in the site
 >    and the Telegram bot** (Session Log + §4 "Leader-slot production"). Pushed as `4d82f758`, CI #15 green,
 >    **live-verified** (built-in pane, its own test portfolio, storage restored): bar Epoch 466, every row equal to
@@ -529,6 +541,26 @@ CNAME / .nojekyll / _headers  Pages config
 
 The full prioritized backlog (97 items with IDs) lives on the **"X1 Validator HQ Roadmap"** Claude
 artifact (claude.ai → artifacts gallery) and in `docs/audit-2026-09-10/`. IDs below match it.
+
+### Audit 2026-12-28: the current work order (full list in `private/AUDIT-2026-12-28.md`)
+Four independent reviews of main `16b59553` (code/security, visual/mobile UX, data accuracy/performance, and
+Claude). Published data matched live RPC (Shaka 1–3; rewards ledger = `getInflationReward` for all 370
+validators in epochs 478, 479 and 490).
+- [x] **Batch 1** (`32b03738`, Site Tests #23 green): 1 Delegations leaderboard freeze · 2 unconfirmed wallet
+      transactions shown as failed · 3 commission dialog rules (N+2 since epoch 404, no decimals) · 4 long-offline
+      validators scored on old epochs · 5 shared version parser for Tachyon 4.2 suffixes / pre-releases
+- [x] **Batch 2** (`bdf965a7`): 6 real 7-epoch skip rate (`data/history.json`) · 8 crashed data check publishes
+      nothing, null-pv warning · 9 Manage Validator stake errors + Retry, failed reward epochs left out, not 0
+- [ ] **Held:** deploy gate (failing Site Tests stop a deploy), `private/patches/x1vhq-batch2-deploy-gate.patch`;
+      needs Pages source switched to GitHub Actions; check the custom domain after switching
+- [ ] **Batch 3 candidates:** flaky `failed-lookups-test` · three more "No stake accounts found" on failure
+      (stake breakdown, stake classification, card stake section) · 7 public-folder item (private notes) ·
+      10 1.5 MB validator names via `getProgramAccounts` per new visitor · 11 mobile first load 7–8 s ·
+      12 ~53 epoch requests/min · 13 mobile tables cut off names · 14 keyboard / screen-reader gaps ·
+      15 `robots.txt`, sitemap, page titles · 16 TPS includes votes, old rent text, unescaped details, CSV formulas
+- [ ] **Ideas:** safe restart finder · Tachyon 4.2 upgrade tracker · rewards CSV + history charts · more alerts
+      (identity balance, commission changes, webhook) · shareable per-validator page
+- Left alone on purpose: faint grey text contrast (2.62:1), since fixing it changes a color.
 
 ### Audit 2026-11-17: the current work order (details in `private/AUDIT-2026-11-17.md`)
 Numbers are the audit's finding numbers; the phase lists further down are older history.
@@ -2425,3 +2457,57 @@ Numbers are the audit's finding numbers; the phase lists further down are older 
   stretch before the rent-failure check has TWO successful withdraws (1.2388 and 1.2389), each scheduling a
   refresh 2 s later; the 21b fix waited for one. Now it counts from before the first and waits for both.
   Targeted runs 4/4 and two full runs at `--jobs 2 --no-retry`: 23 of 23.
+- Pushed by Shaka as `62817c40`; CI #17 green (browser suites 4 m 27 s). **Live-verified** (built-in pane, changed
+  files fetched with `cache:'reload'`; `walletPublicKey` set as a page variable only — nothing connected, signed or
+  sent, 0 `sendTransaction`, localStorage unchanged): Manage Validator for Shaka_Vibes_1 opened with 0 rent calls;
+  all 14 stake accounts use their own recorded reserve 2,282,880 and withdrawable = lamports − active − reserve for
+  each. Create Stake: one rent call (2,282,880 from the RPC), 1 XNT → total 1.002288 XNT; with a funded address
+  (91.186511106 XNT) MAX = 91.1742 = balance − rent − 0.01, rounded down. Split of a 1,261,037.87 XNT account:
+  0.002 refused ("at least 0.00228288 XNT (rent-exempt minimum)"), leaving 0.001 refused ("retain at least
+  0.00228288 XNT (its rent-exempt reserve)"), 1 XNT accepted, MAX 1261037.8661 = balance − reserve − 10,000
+  lamports. Console: no errors.
+
+### 2026-12-26 to 12-28 — Session 22: v1 reads, commissionBps, audit 2026-12-28, batches 1 and 2
+Worked by Shaka's X1 Val HQ assistant, with Claude writing patches in the "X1 Val HQ tweaks" chat. Every patch was
+re-tested on a fresh clone before Shaka approved the push; commits authored `ShakaVibe`; this file was left
+untouched until this entry.
+- **v1 transactions (Tachyon v4.2.x):** all five `getBlock` calls pass `maxSupportedTransactionVersion: 1`.
+  `6d27f9af`. No raw transaction byte decoding or ComputeBudget parsing in the site needed changes.
+- **Rewards ledger, epoch 479+:** `getInflationReward` returns `commission: null` + `commissionBps` from epoch
+  479, which left delegator APR 11 epochs behind. Falls back to `commissionBps / 100`. `7185c153`; the hourly
+  snapshot backfilled `pv` for 479–489.
+- **Terminal:** vote-account addresses link to Validator Lookup (`#/lookup/<vote>`). `3ab8390d`.
+- **CI renamed "Site Tests"** and the popup test waits for the popup URL (CI #21 had read the initial
+  `about:blank`). `3f050564`, Site Tests #22 green.
+- **Audit 2026-12-28** (main `16b59553`): four parallel reviews merged into 16 numbered items plus ideas
+  (§5 "Audit 2026-12-28"; full text in `private/AUDIT-2026-12-28.md`).
+- **Batch 1 — `32b03738`**, 20 files, Site Tests #23 green (7 m 13 s), Pages deployed 17:15 PT 12-28:
+  shared in-flight Delegations load + Retry; all 13 transaction flows show "may still have gone through" with an
+  explorer link and a read-only Check Status, retry only once the transaction failed or can no longer land;
+  commission dialog states the N+2 rule, no once-per-epoch claim, rejects decimals; scoring picks epochs by
+  number and counts missed epochs as 0 (Dzik Two 63.51 → 31.42, credit pace 103.6 % → 0.0 %); new
+  `js/version.js` (alpha/beta/rc rank below finals and never become latest; `4.2.1-x1.1` counts as `4.2.1`).
+  Score formula 2.1 → 2.2 so the data check accepts the large drops. New suites: `scripts/test-version.js`,
+  `credits-epoch-test`, `delegations-board-test`, `tx-status-test`.
+  Not tested: a real wallet transaction, Safari, Firefox, a physical phone. Long-dead validators keep ~31 points
+  because no leader slots earns near-full skip marks (rule unchanged).
+- **Batch 2 — `bdf965a7`**, 21 files, pushed 19:02 PT 12-28: the scores bot saves each finished epoch in
+  `data/history.json` (~16 KB/epoch; the frontend doesn't load it) so skip rate covers up to 7 real epochs;
+  Compare shows the measured window ("4-epoch avg"). New `scripts/run-data-check.sh` in both data workflows:
+  if the checker doesn't finish, every file is restored, nothing is committed, the run fails. Null `pv` on 2+
+  consecutive completed epochs from 479 on is a warning (newest exempt). Manage Validator: stake request errors
+  show "Error loading stake accounts" + Retry, stale loads for another validator are dropped. Rewards: failed
+  epochs are left out instead of 0, incomplete results never cached, self-stake addresses chunked by 250, the
+  vote-rewards-only fallback removed. Also fixed `fleet-skip-test` matching a live number. New suites:
+  `failed-lookups-test` (28 of 38 fail on old code; flaky, needed a retry), `scripts/test-data-workflows.js`.
+  Verified: old and new score code gave identical results for all 370 validators on the same RPC data.
+- **Held, not pushed:** the deploy-gate patch (`private/patches/x1vhq-batch2-deploy-gate.patch`): a Pages
+  deploy workflow that publishes only code that passed Site Tests plus the newest data. Inert until Settings →
+  Pages → Source = "GitHub Actions" (then run "Deploy the site" once and check the custom domain; rollback =
+  Source back to "Deploy from a branch", main, root). Until then it would add ~5 no-op runs/hour.
+- Lessons: GitHub Actions job logs need admin rights, but run status is public at
+  `api.github.com/repos/ShakaVibe/X1-Validator-HQ/actions/runs?head_sha=<sha>`. Pushing to `main` publishes
+  before Site Tests finishes.
+- **Batch 2 Site Tests #24 failed** at 19:14 PT 12-28 (run 52437820789): syntax check and Node suites passed;
+  browser suites failed. The failed browser test is not yet identified; `failed-lookups-test` is the main suspect
+  because it needed a retry during local verification. GitHub Pages had already deployed `bdf965a7` at 19:03 PT.
