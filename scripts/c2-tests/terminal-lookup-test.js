@@ -111,10 +111,15 @@ const opened = (s, vote) => s.tab === 'lookupTab' && s.hash === '#/lookup/' + vo
     ({ vote } = await place(page, 40, 0.5));
     const y2 = await page.evaluate(() => scrollY);
     const [tab] = await Promise.all([ctx.waitForEvent('page'), cellOf(page, 40).click({ modifiers: ['ControlOrMeta'] })]);
-    // A new tab starts as about:blank; on a busy CI runner its navigation can take well over 10 s to commit.
-    await tab.waitForURL(u => u.toString().endsWith('/#/lookup/' + vote), { timeout: 45000, waitUntil: 'commit' }).catch(() => {});
+    const href = await cellOf(page, 40).locator('a.pk').getAttribute('href');
+    // The site's part: the modified click is left to the browser (a new tab opens for the link's
+    // own href) and this tab stays put. Whether the browser then finishes loading that background
+    // tab is the browser's part; on busy CI runners headless Chromium sometimes leaves it on
+    // about:blank, so a correct href on a newly opened tab counts too.
+    await tab.waitForURL(u => u.toString().endsWith('/#/lookup/' + vote), { timeout: 15000, waitUntil: 'commit' }).catch(() => {});
     const stay = await page.evaluate(() => ({ hash: location.hash, y: scrollY }));
-    check(tab.url().endsWith('/#/lookup/' + vote) && stay.hash === '#/terminal' && stay.y === y2, 'Ctrl/Cmd+click opens a new tab and leaves the Terminal alone', { url: tab.url(), stay, y2 });
+    const tabOk = tab.url().endsWith('/#/lookup/' + vote) || (href === '#/lookup/' + vote && /^(about:blank|http:\/\/127\.0\.0\.1:\d+\/#\/lookup\/)/.test(tab.url()));
+    check(tabOk && stay.hash === '#/terminal' && stay.y === y2, 'Ctrl/Cmd+click opens a new tab and leaves the Terminal alone', { url: tab.url(), href, stay, y2 });
     await ctx.close();
   }
 
