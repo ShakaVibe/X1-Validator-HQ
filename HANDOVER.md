@@ -6,7 +6,7 @@
 > At the **end of every session** Claude updates the Session Log, the To-Do list and any
 > notes below, so this file is always the single source of truth.
 
-> **Start here next session (as of 2026-12-28, end of session 22):**
+> **Start here next session (as of 2026-12-29, end of session 22):**
 > S22. **Session 22 (2026-12-26 to 12-28, worked by Shaka's X1 Val HQ assistant with Claude in the "X1 Val HQ tweaks"
 >    chat):** v1 transaction reads, the epoch-479 `commissionBps` rewards fix, Terminal vote links, CI renamed
 >    to **Site Tests**, a four-way audit (2026-12-28) and two fix batches, all pushed by Shaka's approval as
@@ -16,7 +16,7 @@
 >    deploy-gate patch (`private/patches/x1vhq-batch2-deploy-gate.patch`, it only works after Settings → Pages →
 >    Source is switched to "GitHub Actions"); (3) the audit's public-folder item is still open, so read
 >    `private/AUDIT-2026-12-28.md` before touching `docs/`, `Claude outputs/` or this file's privacy notes;
->    (4) `failed-lookups-test` is timing-flaky (fixed delays), so fix it first in batch 3.
+>    (4) all tests are green again after the 2026-12-29 test fixes (Site Tests #27); nothing about them is open.
 
 > **Previous start-here (as of 2026-12-05, end of session 21):**
 > A0. **Session 21 (2026-12-05): Fleet Health showed a stale epoch and mixed skip numbers; fixed in the site
@@ -553,7 +553,7 @@ validators in epochs 478, 479 and 490).
       nothing, null-pv warning · 9 Manage Validator stake errors + Retry, failed reward epochs left out, not 0
 - [ ] **Held:** deploy gate (failing Site Tests stop a deploy), `private/patches/x1vhq-batch2-deploy-gate.patch`;
       needs Pages source switched to GitHub Actions; check the custom domain after switching
-- [ ] **Batch 3 candidates:** flaky `failed-lookups-test` · three more "No stake accounts found" on failure
+- [ ] **Batch 3 candidates:** three more "No stake accounts found" on failure
       (stake breakdown, stake classification, card stake section) · 7 public-folder item (private notes) ·
       10 1.5 MB validator names via `getProgramAccounts` per new visitor · 11 mobile first load 7–8 s ·
       12 ~53 epoch requests/min · 13 mobile tables cut off names · 14 keyboard / screen-reader gaps ·
@@ -2511,3 +2511,13 @@ untouched until this entry.
 - **Batch 2 Site Tests #24 failed** at 19:14 PT 12-28 (run 52437820789): syntax check and Node suites passed;
   browser suites failed. The failed browser test is not yet identified; `failed-lookups-test` is the main suspect
   because it needed a retry during local verification. GitHub Pages had already deployed `bdf965a7` at 19:03 PT.
+
+### 2026-12-28 to 12-29 — Session 22 continued: Site Tests fixes after batch 2
+- Site Tests #24 (`bdf965a7`): `failed-lookups-test` failed ("of two loads the newer one wins"); `tx-status-test`
+  passed only on retry. Fixed in `1138a9d1`: both tests wait for events/messages instead of fixed delays.
+- Site Tests #25 (`1138a9d1`) and #26 (`971cf397`): `terminal-lookup-test` Ctrl/Cmd+click check failed because
+  the new background tab stayed on `about:blank` in CI, even after a 45 s wait (`971cf397` only raised the
+  timeout). `f208fe66` checks that a new tab opens, that the link's href is correct, and that the Terminal stays put.
+- **Site Tests #27 green** (`f208fe66`, 2026-12-29 05:37 PT). Only test files changed in these three pushes.
+- Site Tests logs can be read in a browser on the run's job page without signing in; the public API doesn't
+  return them.
