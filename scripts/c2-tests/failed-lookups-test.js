@@ -28,7 +28,7 @@ const VOTE_REWARD = 2e9, SELF_REWARD = 1e7;
 const stakeAcct = (i, vote, w = W) => ({ pubkey: `Stake${vote[0]}${String(i).padStart(38, '1')}`, account: { lamports: (100 + i) * 1e9, data: { parsed: { type: 'delegated', info: { meta: { rentExemptReserve: '2282880', authorized: { staker: w, withdrawer: w } }, stake: { delegation: { voter: vote, stake: String((100 + i) * 1e9 - 2282880), activationEpoch: '300', deactivationEpoch: '18446744073709551615' } } } } } } });
 
 // The mocked RPC. `rule(method, params)` decides about the calls under test: undefined = healthy
-// answer, { error } = JSON-RPC error, { wait: ms } = healthy but late. Everything else is healthy,
+// answer, { error } = JSON-RPC error, { gate } = healthy but held until the test releases it. Everything else is healthy,
 // so the site's own retry and circuit breaker stay out of the picture.
 let rule = () => undefined, calls = [], selfCount = 3;
 const FAIL = { error: { code: -32005, message: 'Node is unhealthy' } };
@@ -54,7 +54,7 @@ async function rpc(route) {
   const one = async (q) => {
     calls.push({ method: q.method, params: q.params });
     const r = rule(q.method, q.params) || {};
-    if (r.wait) await new Promise(s => setTimeout(s, r.wait));
+    if (r.gate) { r.gate.reached(); await r.gate.released; }
     return r.error ? { jsonrpc: '2.0', id: q.id, error: r.error } : { jsonrpc: '2.0', id: q.id, result: r.result !== undefined ? r.result : healthy(q.method, q.params) };
   };
   const out = Array.isArray(body) ? await Promise.all(body.map(one)) : await one(body);
@@ -108,28 +108,69 @@ const isReward = (m, p, self, epoch) => m === 'getInflationReward' && (epoch ===
   b = await box();
   check(/^No stake accounts found$/.test(b.text) && !b.retry && await page.evaluate(() => stakeAccounts.length) === 0, 'a validator that really has none: "No stake accounts found"', b);
 
-  // A is slow, B is opened meanwhile
-  rule = (m, p) => gpa(m) && voteOf(p) === A ? { wait: 900 } : undefined;
-  await openManage(A, 'Alpha'); await page.waitForTimeout(150);
-  await openManage(B, 'Beta'); await settled();
-  await page.waitForTimeout(1300);
+  // Hold the older answer until the newer load has finished, then wait until the older load itself
+  // has finished. Fixed sleeps made this flaky: on a slow machine the next step started too early.
+  await page.evaluate(() => {
+    const real = fetchStakeAccounts;
+    window.testStakeLoads = [];
+    fetchStakeAccounts = function (...args) {
+      const entry = { done: false };
+      window.testStakeLoads.push(entry);
+      const p = real.apply(this, args);
+      p.then(() => { entry.done = true; }, () => { entry.done = true; });
+      return p;
+    };
+    window.restoreFetchStakeAccounts = () => { fetchStakeAccounts = real; };
+  });
+  const loadDone = (i) => page.waitForFunction(i => window.testStakeLoads[i] && window.testStakeLoads[i].done, i, { timeout: 30000, polling: 20 });
+  const startHeld = async (extra = {}) => {
+    let reached, release;
+    const gate = {};
+    const arrived = new Promise(r => reached = r);
+    gate.reached = reached;
+    gate.released = new Promise(r => release = r);
+    gate.release = release;
+    let taken = false;
+    rule = (m, p) => {
+      if (!taken && gpa(m) && p[0] === 'Stake11111111111111111111111111111111111111' && voteOf(p) === A) {
+        taken = true;
+        return Object.assign({ gate }, extra);
+      }
+      return undefined;
+    };
+    const i = await page.evaluate(() => window.testStakeLoads.length);
+    await openManage(A, 'Alpha');
+    let timer;
+    try {
+      await Promise.race([arrived, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Timed out waiting for the older stake-account request')), 30000); })]);
+    } finally { clearTimeout(timer); }
+    return { gate, older: i };
+  };
+
+  // A is held, B is opened meanwhile
+  let held = await startHeld();
+  await openManage(B, 'Beta'); await loadDone(held.older + 1);
+  held.gate.release(); await loadDone(held.older);
   const owner = await page.evaluate(() => stakeAccounts.map(s => s.data.stake.delegation.voter));
   check(owner.length === 3 && owner.every(v => v === B), 'a late answer for the validator opened before is dropped', owner);
-  rule = (m, p) => gpa(m) && voteOf(p) === A ? { wait: 900, error: FAIL.error } : undefined;
-  await openManage(A, 'Alpha'); await page.waitForTimeout(150);
-  await openManage(B, 'Beta'); await settled(); await page.waitForTimeout(1300);
+  held = await startHeld({ error: FAIL.error });
+  await openManage(B, 'Beta'); await loadDone(held.older + 1);
+  held.gate.release(); await loadDone(held.older);
   b = await box();
   check(b.rows === 3 && !/Error/.test(b.text), 'a late ERROR for it does not replace the list either', b);
-  rule = (m) => gpa(m) ? { wait: 700 } : undefined;
-  await openManage(A, 'Alpha'); await page.waitForTimeout(150);
-  await page.evaluate(() => closeManageValidator()); await page.waitForTimeout(1100);
+  held = await startHeld();
+  await page.evaluate(() => closeManageValidator());
+  held.gate.release(); await loadDone(held.older);
   check(await page.evaluate(() => stakeAccounts.length) === 0, 'an answer that comes after the window was closed is dropped');
   // two loads of the same validator, the older one answers last
-  let nth = 0; rule = (m) => gpa(m) ? (++nth === 1 ? { wait: 900, result: [stakeAcct(0, A)] } : undefined) : undefined;
-  await openManage(A, 'Alpha'); await page.waitForTimeout(150);
-  await page.evaluate(() => { fetchStakeAccounts(currentManageValidator.voteAccount); }); await page.waitForTimeout(1500);
-  check(await page.evaluate(() => stakeAccounts.length) === 3, 'of two loads the newer one wins, whatever the order of the answers');
-  await page.evaluate(() => closeManageValidator());
+  held = await startHeld({ result: [stakeAcct(0, A)] });
+  await page.evaluate(() => { fetchStakeAccounts(currentManageValidator.voteAccount); });
+  await loadDone(held.older + 1);
+  held.gate.release(); await loadDone(held.older);
+  const newerLength = await page.evaluate(() => stakeAccounts.length);
+  check(newerLength === 3, 'of two loads the newer one wins, whatever the order of the answers', newerLength);
+  await page.evaluate(() => { window.restoreFetchStakeAccounts(); closeManageValidator(); });
+  rule = () => undefined;
 
   console.log('Rewards from the live RPC (no ledger)');
   const rewards = (v = A, n = 6) => page.evaluate(async ([v, n]) => { const r = await fetchTotalValidatorRewards(v, 10, n); return { rows: r.map(x => [x.epoch, x.amount, x.indexed]), incomplete: !!r.incomplete, cached: !!totalRewardsCache[`${v}_total_${n}`] }; }, [v, n]);

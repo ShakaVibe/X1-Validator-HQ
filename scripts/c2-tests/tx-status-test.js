@@ -84,8 +84,20 @@ const b58 = (bytes) => { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk
   const FLOWS = { send: ['sendConfirmBtn', 'sendMessage'], stake: ['createStakeConfirmBtn', 'createStakeMessage'], commission: ['commissionConfirmBtn', 'commissionMessage'] };
   const st = (f) => page.evaluate(([b, m]) => { const B = document.getElementById(b), M = document.getElementById(m), a = M.querySelector('a'); return { btn: B.textContent.trim(), disabled: B.disabled, msg: M.style.display === 'none' ? '' : M.textContent.trim(), cls: M.className, link: a ? a.href : null, prompts: window.__prompts }; }, FLOWS[f]);
   const click = (f) => page.evaluate((b) => document.getElementById(b).click(), FLOWS[f][0]);
-  const until = async (f, re, ms = 20000) => { const t = Date.now(); let s; do { s = await st(f); if (re.test(s.btn)) return s; await page.waitForTimeout(40); } while (Date.now() - t < ms); return s; };
+  // Reaching "Check Status" takes 14 rounds of two RPC calls each, so a slow machine needs longer.
+  const until = async (f, re, ms = 60000) => {
+    const t = Date.now(); let s;
+    do { s = await st(f); if (re.test(s.btn)) return s; await page.waitForTimeout(40); } while (Date.now() - t < ms);
+    throw new Error('Timed out waiting for ' + f + ' button ' + re + ': ' + JSON.stringify(s));
+  };
   const idle = /^(Send XNT|Create & Delegate Stake|Update Commission|Success!|Check Status)$/;
+  // The button can already show its idle text before the click has been handled. Wait for the
+  // message that this action produces, so a slow machine does not move to the next step too early.
+  const untilMessage = async (f, re, ms = 30000) => {
+    const t = Date.now(); let s;
+    do { s = await st(f); if (re.test(s.msg) && !s.disabled) return s; await page.waitForTimeout(40); } while (Date.now() - t < ms);
+    return s;
+  };
   const reset = (o) => Object.assign(chain, { sends: [], status: null, height: 5000, finalized: LAST_VALID, sendMode: 'ok', down: false }, o);
   const openSend = async () => { await page.evaluate(() => { document.getElementById('sendAmountInput').value = ''; initiateSendToIdentity(); }); await page.waitForFunction(() => sendWalletBalanceLamports > 0); await page.evaluate(() => { document.getElementById('sendAmountInput').value = '1.5'; }); };
   const landed = { slot: 1, confirmations: null, err: null, confirmationStatus: 'finalized' };
@@ -97,9 +109,9 @@ const b58 = (bytes) => { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk
   const sig = chain.sends[0] && chain.sends[0].sig;
   check(s.btn === 'Check Status' && !s.disabled && /may still have gone through/.test(s.msg) && !/fail/i.test(s.msg), 'Send XNT: "may still have gone through", button is Check Status', s);
   check(s.link === 'https://explorer.x1.xyz/tx/' + sig && / info$/.test(s.cls), 'with the explorer link of that transaction, not styled as an error', s);
-  await click('send'); await page.waitForTimeout(100); s = await until('send', /Check Status/);
+  await click('send'); s = await untilMessage('send', /Still not confirmed/);
   check(/Still not confirmed/.test(s.msg) && chain.sends.length === 1 && s.prompts === 1, 'checking while it is still open sends nothing and asks the wallet nothing', [s, chain.sends.length]);
-  chain.down = true; await click('send'); await page.waitForTimeout(100); s = await until('send', /Check Status/);
+  chain.down = true; await click('send'); s = await untilMessage('send', /cannot be reached/);
   check(/cannot be reached/.test(s.msg) && /do not send it again/.test(s.msg), 'RPC unreachable: still unknown, still no retry', s);
   chain.down = false;
 
@@ -110,7 +122,7 @@ const b58 = (bytes) => { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk
   chain.status = { slot: 1, confirmations: null, err: { InstructionError: [0, { Custom: 1 }] }, confirmationStatus: 'finalized' }; await click('send'); s = await until('send', /Send XNT/);
   check(s.btn === 'Send XNT' && !s.disabled && /failed on-chain/.test(s.msg) && s.link, 'failed on-chain → says so, retry allowed', s);
   reset(); await openSend(); await click('send'); await until('send', /Check Status/);
-  chain.finalized = expired - 1; await click('send'); await page.waitForTimeout(100); s = await until('send', /Check Status/);
+  chain.finalized = expired - 1; await click('send'); s = await untilMessage('send', /Still not confirmed|never processed/);
   check(s.btn === 'Check Status', 'just past the last valid block: not called expired yet (safety margin)', s);
   chain.finalized = expired; await click('send'); s = await until('send', /Send XNT/);
   check(s.btn === 'Send XNT' && !s.disabled && /never processed it/.test(s.msg) && /safe to try again/.test(s.msg), 'can no longer be processed → says it is safe to try again', s);
@@ -122,17 +134,17 @@ const b58 = (bytes) => { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk
   console.log('3. Closing and reopening the modal');
   reset(); await openSend(); await click('send'); await until('send', /Check Status/);
   await page.evaluate(() => closeSendXntModal()); await openSend(); let p0 = (await st('send')).prompts;
-  await click('send'); s = await until('send', /Send XNT/); await page.waitForTimeout(200); s = await st('send');
+  await click('send'); s = await untilMessage('send', /not sent, because an earlier transaction is still unconfirmed/);
   check(/not sent, because an earlier transaction is still unconfirmed/.test(s.msg) && s.prompts === p0 && chain.sends.length === 1 && s.link, 'still open: a second one is refused before the wallet is asked', [s, chain.sends.length]);
   await page.evaluate(() => { document.getElementById('createStakeAmountInput').value = ''; fetchCreateStakeWalletBalance(); }); await page.waitForFunction(() => createStakeWalletBalanceLamports > 0); await page.evaluate(() => { document.getElementById('createStakeAmountInput').value = '2'; });
-  await click('stake'); await page.waitForTimeout(400); s = await until('stake', idle);
+  await click('stake'); s = await untilMessage('stake', /Transaction failed:|Transaction cancelled|Stake created/);
   check(/not sent, because an earlier/.test(s.msg) && chain.sends.length === 1, 'the same from another modal (Create Stake)', s);
-  chain.status = landed; await click('send'); await page.waitForTimeout(200); s = await until('send', /Send XNT/);
+  chain.status = landed; await click('send'); s = await untilMessage('send', /did go through after all|Transaction confirmed/);
   check(/did go through after all/.test(s.msg) && chain.sends.length === 1, 'it landed meanwhile: says so once, sends nothing', s);
   chain.height = LAST_VALID; await click('send'); s = await until('send', /Success/);
   check(s.btn === 'Success!' && chain.sends.length === 2, 'pressing again after that sends a new one', chain.sends.length);
   reset({ height: LAST_VALID }); await openSend(); await click('send'); await until('send', /Confirming/);
-  await page.evaluate(() => closeSendXntModal()); await openSend(); p0 = (await st('send')).prompts; await click('send'); s = await until('send', /Send XNT/, 8000);
+  await page.evaluate(() => closeSendXntModal()); await openSend(); p0 = (await st('send')).prompts; await click('send'); s = await untilMessage('send', /not sent, because an earlier transaction is still unconfirmed/, 30000);
   check(chain.sends.length === 1 && s.prompts === p0 && /not sent, because an earlier/.test(s.msg), 'reopened while the first is still being confirmed: refused too', [s, chain.sends.length]);
   chain.status = landed; chain.height = 5000; await page.waitForFunction(() => _unconfirmedTx === null, null, { timeout: 30000 });   // let the first one finish
   await page.waitForTimeout(300);
@@ -141,7 +153,7 @@ const b58 = (bytes) => { const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijk
   reset({ sendMode: 'lost' }); await openSend(); await click('send'); s = await until('send', /Check Status/);
   check(s.btn === 'Check Status' && s.link === 'https://explorer.x1.xyz/tx/' + chain.sends[0].sig, 'the answer to "send" got lost: same state, right signature', [s, chain.sends]);
   chain.status = landed; await click('send'); s = await until('send', /Success/); check(s.btn === 'Success!' && chain.sends.length === 1, '… and it is found on-chain', s);
-  reset({ sendMode: 'refuse' }); await openSend(); await click('send'); s = await until('send', /Send XNT/); await page.waitForTimeout(200); s = await st('send');
+  reset({ sendMode: 'refuse' }); await openSend(); await click('send'); s = await untilMessage('send', /^Transaction failed:/);
   check(/^Transaction failed: [\s\S]*Blockhash not found/.test(s.msg) && !s.link && chain.sends.length === 0, 'refused by the RPC before sending: an ordinary failure', s);
   reset({ height: LAST_VALID, status: landed }); await openSend(); await click('send'); s = await until('send', /Success/); check(s.btn === 'Success!' && chain.sends.length === 1, 'nothing left over: the next one goes straight through', s);
 
