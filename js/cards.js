@@ -42,7 +42,7 @@
       const lastEpochSkipRate = skipHistory ? skipHistory.lastEpochSkipRate : null;
       const avgSkipRate = skipHistory ? skipHistory.avgSkipRate : null;
       
-      // Build skip rate display - show 7-epoch average as main value
+      // Build skip rate display - the multi-epoch average is the main value (its label says how many epochs)
       let skipRateDisplay, skipLabel, skipColor;
       
       if (avgSkipRate !== null && avgSkipRate !== undefined) {
@@ -930,10 +930,11 @@
             labelEl.innerHTML = `Rewards Last Epoch (XNT) <span style="opacity:0.55;font-size:0.85em;font-weight:400;">· Epoch #${chosenEpoch}${partialSuffix}</span>`;
           }
         } else {
-          // Nothing indexed at all — RPC probably hasn't caught up on any
-          // recent epoch for the portfolio. Show a clearer state than a bare "-".
+          // Nothing indexed at all — either requests failed, or the RPC hasn't caught up on
+          // any recent epoch for the portfolio. Show a clearer state than a bare "-".
+          const failed = allRewards.some(list => list.incomplete);
           if (valueEl) valueEl.textContent = '—';
-          if (labelEl) labelEl.innerHTML = `Rewards Last Epoch (XNT) <span style="opacity:0.55;font-size:0.85em;font-weight:400;">· awaiting RPC indexing</span>`;
+          if (labelEl) labelEl.innerHTML = `Rewards Last Epoch (XNT) <span style="opacity:0.55;font-size:0.85em;font-weight:400;">· ${failed ? 'fetch failed' : 'awaiting RPC indexing'}</span>`;
           console.warn('[rewards] no indexed epoch found across portfolio — RPC may be catching up');
         }
       } catch (e) {

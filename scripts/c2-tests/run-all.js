@@ -35,6 +35,7 @@ const SUITES = [
   ['frame-guard-test', 'checks'], ['startup-order-test', 'checks'], ['base-rate-test', 'checks'], ['rpc-outage-test', 'checks'],
   ['pct-strip-test', 'checks'], ['fleet-skip-test', 'checks'], ['vendor-test', 'checks'], ['stake-rent-test', 'checks'],
   ['terminal-lookup-test', 'checks'], ['delegations-board-test', 'checks'], ['tx-status-test', 'checks'], ['credits-epoch-test', 'checks'],
+  ['failed-lookups-test', 'checks'],
 ].filter(([name]) => !only || only.split(',').includes(name) || only.split(',').includes(name.replace(/-test$/, '')));
 
 // Output of an "expected" suite with the parts that legitimately vary removed

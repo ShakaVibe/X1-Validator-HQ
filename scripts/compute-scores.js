@@ -12,7 +12,7 @@
  * FORMULA v2 (weights sum to 100%):
  *   Vote Efficiency  30%  credits earned vs network avg, last 7 completed epochs
  *                         (by epoch number; an epoch without votes counts as 0 — v2.2)
- *   Skip Rate        20%  7-epoch aggregate, CONFIDENCE-WEIGHTED (small samples
+ *   Skip Rate        20%  last 7 completed epochs, CONFIDENCE-WEIGHTED (small samples
  *                         are blended toward the network rate so 1-skip-of-2
  *                         doesn't nuke a small validator)
  *   Vote Latency     15%  avg (slot - lastVote) sampled 24/7, 7-day rolling
@@ -44,6 +44,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const FORMULA_VERSION = 2.2;
 
 const SKIP_EPOCHS = 7;             // completed epochs of skip-rate history
+const PRODUCTION_SETTLE_SLOTS = 1000; // slots after an epoch's end before its block production is kept for good
 const CREDIT_EPOCHS = 7;           // completed epochs of credit history
 const SKIP_CONFIDENCE_K = 100;  // pseudo-slots blended toward network rate
 const HISTORY_WINDOW_DAYS = 7;     // rolling window for uptime/latency/root
@@ -91,7 +92,8 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 // {
 //   uptime:  { [votePubkey]: { [YYYY-MM-DD]: { o: obs, d: delinquentObs } } },
 //   latency: { [votePubkey]: { [YYYY-MM-DD]: { s: lagSum, r: rootDistSum, c: count } } },
-//   commission: { [votePubkey]: [ [tsMs, commission], ... ] }  // change events only
+//   commission: { [votePubkey]: [ [tsMs, commission], ... ] }, // change events only
+//   production: { [epoch]: { [identity]: [leaderSlots, blocksProduced] } }  // last SKIP_EPOCHS finished epochs
 // }
 
 function loadHistory() {
@@ -104,6 +106,20 @@ function loadHistory() {
 
 function dayKey(ts = Date.now()) {
   return new Date(ts).toISOString().slice(0, 10);
+}
+
+function isPlainObject(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+
+// Block production of one epoch, { identity: [leaderSlots, blocksProduced] }: true when it covers
+// every slot of the epoch (each slot has exactly one leader) with sane numbers.
+function isCompleteProduction(byIdentity, slotsPerEpoch) {
+  if (!isPlainObject(byIdentity)) return false;
+  let leader = 0;
+  for (const p of Object.values(byIdentity)) {
+    if (!Array.isArray(p) || !Number.isInteger(p[0]) || !Number.isInteger(p[1]) || p[1] < 0 || p[1] > p[0]) return false;
+    leader += p[0];
+  }
+  return leader === slotsPerEpoch;
 }
 
 function pruneHistory(history, activeVoteKeys) {
@@ -297,15 +313,35 @@ async function main() {
   }
 
   // --- 4. Historical skip rates (one getBlockProduction per past epoch) ---
+  // The RPC only keeps about 1.05 M slots of block production, i.e. the last 3-4 completed
+  // epochs; older ranges are always refused. So every finished epoch is kept in history.json
+  // (identity -> [leader slots, blocks produced]) while the RPC still has it, and the window
+  // fills up to 7 real epochs. Epochs nobody has are left out, never guessed: skipEpochsCovered
+  // and skipEpochs say how many were really counted.
+  const history = loadHistory();
+  const storedProduction = isPlainObject(history.production) ? history.production : {};
+  history.production = {};           // rebuilt below, so it never holds more than the window
   const epochProduction = [];
   for (let i = 1; i <= SKIP_EPOCHS; i++) {
     const epochNum = currentEpoch - i;
     if (epochNum < 0) break;
     const firstSlot = firstSlotOfCurrentEpoch - i * slotsPerEpoch;
     const lastSlot = firstSlot + slotsPerEpoch - 1;
+    if (isCompleteProduction(storedProduction[epochNum], slotsPerEpoch)) {
+      history.production[epochNum] = storedProduction[epochNum];
+      epochProduction.push({ epoch: epochNum, byIdentity: storedProduction[epochNum] });
+      continue;
+    }
     try {
       const res = await rpc('getBlockProduction', [{ range: { firstSlot, lastSlot } }], 2);
-      epochProduction.push({ epoch: epochNum, byIdentity: res?.value?.byIdentity || {} });
+      const byIdentity = res?.value?.byIdentity;
+      if (!isPlainObject(byIdentity) || !Object.keys(byIdentity).length) throw new Error('empty answer');
+      epochProduction.push({ epoch: epochNum, byIdentity });
+      // Kept only when it is final: every slot of the epoch is accounted for, and the epoch
+      // ended long enough ago that its last blocks are finalized. Otherwise the next run asks again.
+      if ((i > 1 || epochInfo.slotIndex >= PRODUCTION_SETTLE_SLOTS) && isCompleteProduction(byIdentity, slotsPerEpoch)) {
+        history.production[epochNum] = byIdentity;
+      }
     } catch (e) {
       console.warn(`[scores] block production for epoch ${epochNum} unavailable: ${e.message}`);
     }
@@ -353,7 +389,7 @@ async function main() {
   }
 
   // --- 6. Update rolling history -------------------------------------------
-  const history = loadHistory();
+  // (history was loaded in step 4)
   history.uptime = history.uptime || {};
   history.latency = history.latency || {};
   history.commission = history.commission || {};

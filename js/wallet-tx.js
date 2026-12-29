@@ -1103,7 +1103,8 @@
         // If manage modal is open, refresh stake accounts to get fresh authority data
         if (currentManageValidator && currentManageValidator.voteAccount) {
           const currentSelection = selectedAccountType;
-          fetchStakeAccounts(currentManageValidator.voteAccount).then(() => {
+          fetchStakeAccounts(currentManageValidator.voteAccount).then((loaded) => {
+            if (loaded === false) return;
             if (currentSelection && currentSelection.startsWith('stake-')) {
               setTimeout(() => selectAccount(currentSelection), 100);
             }
@@ -1162,7 +1163,8 @@
         // If manage modal is open, refresh stake accounts to get fresh authority data
         if (currentManageValidator && currentManageValidator.voteAccount) {
           const currentSelection = selectedAccountType;
-          fetchStakeAccounts(currentManageValidator.voteAccount).then(() => {
+          fetchStakeAccounts(currentManageValidator.voteAccount).then((loaded) => {
+            if (loaded === false) return;
             // After refresh, re-select the account to update badges
             if (currentSelection && currentSelection.startsWith('stake-')) {
               setTimeout(() => selectAccount(currentSelection), 100);

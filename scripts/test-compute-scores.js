@@ -48,6 +48,19 @@ for (let i = 5; i <= 20; i++) {
   validators.push({ vote: `Vote${i}00`, node: `Node${i}00`, commission: 8, delinquent: false, lagSlots: 2, version: '2.1.0', creditsPct: 1.0, leader: 1000, skipped: 2 });
 }
 
+// Skip-rate window: like the real RPC, the mock serves block production only for the newest
+// completed epochs and refuses the rest. `rpcEpoch` can move forward between runs.
+let rpcEpoch = CURRENT_EPOCH;
+let oldestServed = CURRENT_EPOCH - 7;      // runs 1-2: everything is served
+let productionMode = 'legacy';             // 'full' = every slot of the epoch has a leader
+let productionAsked = [];
+function fullProduction(epoch) {
+  // Slots of one whole epoch. NodeSkip has 1000 slots an epoch and skips (epoch - 790) of them;
+  // the rest of the epoch belongs to Node111, which never skips.
+  return { NodeSkip: [1000, 1000 - (epoch - 790)], Node111: [SLOTS_PER_EPOCH - 1000, SLOTS_PER_EPOCH - 1000] };
+}
+validators.push({ vote: 'VoteSkip', node: 'NodeSkip', commission: 8, delinquent: false, lagSlots: 2, version: '2.1.0', creditsPct: 1.0, leader: 0, skipped: 0 });
+
 let runNumber = 0; // bumped per generator run; run 2 rugs Vote444's commission
 
 function epochCreditsFor(v) {
@@ -84,7 +97,7 @@ function handleRpc(body) {
   const result = (() => {
     switch (method) {
       case 'getEpochInfo':
-        return { epoch: CURRENT_EPOCH, slotsInEpoch: SLOTS_PER_EPOCH, absoluteSlot: currentSlot, slotIndex: currentSlot % SLOTS_PER_EPOCH };
+        return { epoch: rpcEpoch, slotsInEpoch: SLOTS_PER_EPOCH, absoluteSlot: currentSlot, slotIndex: currentSlot % SLOTS_PER_EPOCH };
       case 'getSlot':
         currentSlot += 3;
         return currentSlot;
@@ -110,6 +123,10 @@ function handleRpc(body) {
       }
       case 'getBlockProduction': {
         // Split each validator's totals evenly over the 7 requested epochs
+        const askedEpoch = Math.floor(params[0].range.firstSlot / SLOTS_PER_EPOCH);
+        productionAsked.push(askedEpoch);
+        if (askedEpoch < oldestServed) throw new Error(`firstSlot, ${params[0].range.firstSlot}, is too small; min ${oldestServed * SLOTS_PER_EPOCH}`);
+        if (productionMode === 'full') return { value: { byIdentity: fullProduction(askedEpoch) } };
         const byIdentity = {};
         for (const v of validators) {
           const leader = Math.round(v.leader / 7);
@@ -221,6 +238,42 @@ server.listen(18990, async () => {
     check(Array.isArray(c1.credits) && c1.credits.length === 8, 'credits: last 8 epochs published');
     check(c1.credits[7][0] === CURRENT_EPOCH && c1.credits[0][0] === CURRENT_EPOCH - 7, 'credits: newest last, [epoch, credits, prev]');
     check(c1.creditsFirstEpoch === CURRENT_EPOCH - 10 && c1.creditsEpochs === 11, 'creditsFirstEpoch / creditsEpochs cover the full account history');
+
+    // ---- Skip-rate window: 7 REAL epochs although the RPC only serves 4 ----
+    check(Object.keys(hist.production || {}).length === 0, 'block production that does not cover every slot of the epoch is used once but never stored');
+    const rangeOf = (doc) => { const v = doc.validators.VoteSkip; return `${v.skipEpochs} epochs, ${v.leaderSlots7d} slots, ${v.skipRate7d}%, covered ${doc.skipEpochsCovered}`; };
+    const at = async (epoch, slotIndex, served) => {
+      rpcEpoch = epoch; currentSlot = epoch * SLOTS_PER_EPOCH + slotIndex; oldestServed = served; productionMode = 'full'; productionAsked = [];
+      await runNode([script], { ...env, LATENCY_SAMPLE_GAP_MS: '1' });
+      return { doc: JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'scores.json'), 'utf8')), hist: JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'history.json'), 'utf8')) };
+    };
+    const E = CURRENT_EPOCH;
+    const mean = (from, to) => { let s = 0, n = 0; for (let e = from; e <= to; e++) { s += e - 790; n++; } return Math.round(s / (n * 1000) * 100 * 100) / 100; };
+    let r = await at(E, 20000, E - 4);
+    check(r.doc.skipEpochsCovered === 4 && r.doc.validators.VoteSkip.skipEpochs === 4 && r.doc.validators.VoteSkip.leaderSlots7d === 4000, `RPC serves 4 epochs, nothing stored yet: says 4, not 7 (${rangeOf(r.doc)})`);
+    check(Object.keys(r.hist.production).join() === [E - 4, E - 3, E - 2, E - 1].join(), `the 4 finished epochs are stored (${Object.keys(r.hist.production).join()})`);
+    r = await at(E, 21000, E - 4);
+    check(!productionAsked.some(e => e >= E - 4), `stored epochs are not asked again (asked: ${[...new Set(productionAsked)].join() || 'none'})`);
+    // Next epoch, a few slots in: used, but not final yet
+    r = await at(E + 1, 200, E - 3);
+    check(r.doc.skipEpochsCovered === 5 && !(E in r.hist.production), `an epoch that ended ${200} slots ago counts but is not stored for good yet (${rangeOf(r.doc)})`);
+    r = await at(E + 1, 5000, E - 3);
+    check(E in r.hist.production, 'the same epoch is stored once it has settled');
+    await at(E + 2, 5000, E - 2);
+    r = await at(E + 3, 5000, E - 1);
+    check(r.doc.skipEpochsCovered === 7 && r.doc.validators.VoteSkip.skipEpochs === 7 && r.doc.validators.VoteSkip.leaderSlots7d === 7000 && r.doc.validators.VoteSkip.skipRate7d === mean(E - 4, E + 2),
+      `three epochs later the window is 7 real epochs, ${E - 4}..${E + 2} (${rangeOf(r.doc)}, expected ${mean(E - 4, E + 2)}%)`);
+    r = await at(E + 4, 5000, E);
+    check(Object.keys(r.hist.production).join() === [E - 3, E - 2, E - 1, E, E + 1, E + 2, E + 3].join() && r.doc.validators.VoteSkip.skipRate7d === mean(E - 3, E + 3), `the window slides and the oldest epoch is dropped (${Object.keys(r.hist.production).join()})`);
+    // The bot was down for 6 epochs: what nobody has is left out, not guessed and not back-filled with older epochs
+    r = await at(E + 10, 5000, E + 6);
+    check(r.doc.skipEpochsCovered === 5 && Object.keys(r.hist.production).join() === [E + 3, E + 6, E + 7, E + 8, E + 9].join(), `after a gap only the epochs inside the window count (${Object.keys(r.hist.production).join()})`);
+    // A damaged stored epoch is not trusted
+    const hp = path.join(DATA_DIR, 'history.json'), damaged = JSON.parse(fs.readFileSync(hp, 'utf8'));
+    damaged.production[E + 8].NodeSkip = [1000, 5000]; damaged.production[E + 3] = { NodeSkip: [10, 5] };
+    fs.writeFileSync(hp, JSON.stringify(damaged));
+    r = await at(E + 10, 6000, E + 6);
+    check(r.doc.skipEpochsCovered === 4 && r.hist.production[E + 8].NodeSkip[1] === 1000 - (E + 8 - 790) && !((E + 3) in r.hist.production), `a damaged stored epoch is fetched again, or left out when the RPC no longer has it (${rangeOf(r.doc)})`);
   } finally {
     server.close();
   }

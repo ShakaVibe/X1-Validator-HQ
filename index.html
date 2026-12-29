@@ -3011,7 +3011,7 @@
           Scores are <strong>computed centrally every hour</strong> and published for everyone —
           the score you see is the exact score every other visitor (and your delegators) sees.
           The formula is <strong>size-independent</strong> and evaluates pure operator quality
-          over the last 7 epochs plus 7 days of round-the-clock monitoring.
+          over up to the last 7 completed epochs plus 7 days of round-the-clock monitoring.
           Commission and validator age are shown for context but are <strong>not scored</strong> —
           commission is a pricing choice, and age isn't something an operator can control.
           Component scores are <strong>continuous</strong>: the anchor values listed below are
@@ -3044,7 +3044,7 @@
           </div>
           <div class="perf-metric-description">
             The percentage of assigned leader slots where no block was produced, aggregated over
-            7 epochs and <strong>confidence-weighted</strong>: validators with only a handful of
+            up to the last 7 completed epochs (the breakdown shows how many were counted) and <strong>confidence-weighted</strong>: validators with only a handful of
             leader slots are blended toward the network average, so a single unlucky skipped slot
             can no longer destroy a small validator's score.
           </div>

@@ -149,7 +149,10 @@ const readBoard = (page) => page.evaluate(() => {
   });
   const sv2 = b.rows[SV[1].name] || {};
   check(sv2.issues.length === 1 && sv2.issues[0] === 'Skipped 2 of 144 leader slots this epoch (1.39% · cluster ' + pct2(clusterPct) + ')', 'Shaka_Vibes_2 issue line: 2 of 144 · 1.39% · cluster 0.19%', sv2.issues);
-  check(!/\b372\b|\b352\b|\b300\b|\b463\b|0\.25%|1\.43%/.test(b.text), 'nothing from the epoch-463 snapshot or the card\'s rate is on the board', (b.text.match(/\b(372|352|300|463)\b|0\.25%|1\.43%/g) || []));
+  // whole numbers only: the board also shows live figures from data/, such as "113,463 over min"
+  const LEFTOVER = /(?<![\d,.])(372|352|300|463)(?![\d,])|0\.25%|1\.43%/g;
+  check(!b.text.match(LEFTOVER), 'nothing from the epoch-463 snapshot or the card\'s rate is on the board', b.text.match(LEFTOVER));
+  check('Skipped 5 of 372 leader slots'.match(LEFTOVER) && '0/300 slots'.match(LEFTOVER) && 'Epoch463'.match(LEFTOVER) && !'113,46393,463 over min'.match(LEFTOVER), '(control: that check does see such leftovers)');
   // the board's call (the Network tab's skip monitor makes its own, parameterless one = the RPC default)
   const boardCalls = chain.calls.filter(c => c.commitment);
   check(boardCalls.length >= 1 && boardCalls.every(c => c.commitment === 'finalized' && !c.identity && !c.range), 'board: getBlockProduction at finalized, all leaders, current epoch', chain.calls);

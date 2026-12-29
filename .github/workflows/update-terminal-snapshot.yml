@@ -80,15 +80,18 @@ jobs:
       # version, so the commit step below publishes only the files that are fine; the run is
       # then failed after the commit, which opens the usual issue with the reasons in it.
       # Switch rules off without a code change: repository variable DATA_GATE_OFF.
+      # scripts/run-data-check.sh: if the check itself does not finish, every file of this run goes
+      # back to the published version and `publish` is not "yes", so nothing is committed.
       - name: Check the new data
         id: gate
         continue-on-error: true
-        run: node scripts/check-published-data.js terminal delegation rewards
+        run: bash scripts/run-data-check.sh terminal delegation rewards
         env:
           DATA_GATE_OFF: ${{ vars.DATA_GATE_OFF }}
           GATE_REPORT: ${{ runner.temp }}/data-check.md
 
       - name: Commit updated snapshots
+        if: steps.gate.outputs.publish == 'yes'
         run: |
           git config user.name "x1hq-terminal-bot"
           git config user.email "actions@users.noreply.github.com"
@@ -119,7 +122,7 @@ jobs:
           exit 1
 
       - name: Fail the run if the data check held a file back
-        if: steps.gate.outcome == 'failure'
+        if: steps.gate.outcome != 'success'
         run: |
           echo "The data check held back at least one file (or could not run); see the step 'Check the new data'." >&2
           exit 1

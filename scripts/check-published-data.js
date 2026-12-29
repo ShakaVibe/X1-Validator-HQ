@@ -15,7 +15,7 @@
  * turns that into a failed run after the commit step, which opens the usual "[bot] … is failing"
  * issue with the reasons (GATE_REPORT) in it. The next good run publishes and closes the issue.
  *
- * Two kinds of rules:
+ * Three kinds of rules:
  *   absolute  the file is wrong on its own (not JSON, half the fields missing, a score of 140,
  *             an APR of 80 %). Never accepted automatically.
  *   relative  the file differs too much from the published one (validator count −40 % in an hour,
@@ -25,6 +25,12 @@
  *             block for ever, so relative rules are waived once the published file is older than
  *             DATA_GATE_ACCEPT_AFTER_H hours (default 6): the owner has had the issue for hours by
  *             then, and stale data is the worse problem.
+ *   warning   something is probably broken, but the file is still better than the published one.
+ *             Never holds a file back: it is written into the report and shown as a warning on the
+ *             run. Used for rewards.pv-missing (no network reward rate for two epochs in a row).
+ *
+ * The workflows call this through scripts/run-data-check.sh, which also covers the case that this
+ * script does not finish at all.
  *
  * Switch rules off without a code change: repository variable DATA_GATE_OFF (Settings → Secrets
  * and variables → Actions → Variables) = "all", a file name ("rewards") or rule ids separated by
@@ -54,6 +60,8 @@ const LIMITS = {
   historyRewritten: 0.01,      // share of old reward cells that changed   (seen: 0)
   indexedShare: 0.5,           // share of validators with a reward in the 2nd-newest epoch (seen: ≥ 0.858)
   pvRateMin: 2, pvRateMax: 30, // % a year at full credits implied by a point value (seen: 7.4–8.3)
+  pvMissingFrom: 479,          // rewards.pv-missing looks at epochs from here on (479 = the first with commissionBps)
+  pvMissingRun: 2,             // this many epochs in a row without a point value, the newest epoch not counted → warning
   pvRewrite: 1e-6,             // a published point value must not change (relative)
   aprMax: 30,                  // % a year, any validator's delegator APR
   aprSpread: 1.3,              // gross p90 ÷ median over validators        (≈ 1.01 with real data)
@@ -86,6 +94,7 @@ function makeReport() {
     problems,
     abs(rule, msg) { problems.push({ rule, kind: 'absolute', msg }); },
     rel(rule, msg) { problems.push({ rule, kind: 'relative', msg }); },
+    warn(rule, msg) { problems.push({ rule, kind: 'warning', msg }); },
   };
 }
 
@@ -230,6 +239,17 @@ function checkRewards(next, prev, now) {
     if (next.pv.length !== NE) r.abs('rewards.pv-range', `pv has ${next.pv.length} values for ${NE} epochs`);
     const off = next.pv.map((pv, i) => [pv, i]).filter(([pv]) => pv != null && !(isNum(pv) && pv * MAX_CREDITS * EPOCHS_PER_YEAR * 100 >= LIMITS.pvRateMin && pv * MAX_CREDITS * EPOCHS_PER_YEAR * 100 <= LIMITS.pvRateMax));
     if (off.length) r.abs('rewards.pv-range', `the network rate per credit of epoch ${next.epochs[off[0][1]]} implies ${isNum(off[0][0]) ? (off[0][0] * MAX_CREDITS * EPOCHS_PER_YEAR * 100).toFixed(1) + ' %' : 'no number'} a year at full credits (plausible: ${LIMITS.pvRateMin}–${LIMITS.pvRateMax} %)` + (off.length > 1 ? `, and ${off.length - 1} more epoch(s)` : ''));
+    // No point value for several epochs in a row: the builder can no longer read it from the chain
+    // (epochs 479-489 went out like that when the RPC renamed a field). The newest epoch does not
+    // count, its rewards may still be on their way. Only a warning: everything else in the ledger is
+    // fine then, and holding it back would freeze the rewards on the site as well.
+    let run = [];
+    const runs = [];
+    for (let i = 0; i < Math.min(NE - 1, next.pv.length); i++) {
+      if (next.pv[i] == null && next.epochs[i] >= LIMITS.pvMissingFrom) { run.push(next.epochs[i]); if (run.length === LIMITS.pvMissingRun) runs.push(run); }
+      else run = [];
+    }
+    if (runs.length) r.warn('rewards.pv-missing', `no network reward rate (pv) for epochs ${runs.map(x => x[0] + '–' + x[x.length - 1]).join(', ')}; the APR on the site leaves these epochs out. Check pointValueFrom() in scripts/build-rewards-ledger.js against what getInflationReward returns now`);
     const rates = entries.map(([, e]) => creditRates(next, e)).filter(Boolean);
     const top = rates.reduce((m, x) => Math.max(m, x.net), 0);
     if (top > LIMITS.aprMax) r.abs('rewards.apr-max', `a validator's delegator APR comes out at ${top.toFixed(1)} % (limit ${LIMITS.aprMax} %)`);
@@ -268,15 +288,16 @@ function checkRewards(next, prev, now) {
 }
 
 // ── Decide what to do with the problems of one file ───────────────────────────────────────────
-// → { held: [...], waived: [...], off: [...] }
+// → { held: [...], waived: [...], off: [...], warned: [...] }
 function decide(name, problems, prev, now, env) {
   const offList = String((env && env.DATA_GATE_OFF) || '').split(',').map(s => s.trim()).filter(Boolean);
   const acceptAfterH = Number((env && env.DATA_GATE_ACCEPT_AFTER_H) || 6);
   const prevAt = Date.parse(prev && prev.generatedAt);
   const prevAgeH = prevAt ? (now - prevAt) / 3600e3 : null;
-  const out = { held: [], waived: [], off: [], prevAgeH };
+  const out = { held: [], waived: [], off: [], warned: [], prevAgeH };
   for (const p of problems) {
     if (offList.includes('all') || offList.includes(name) || offList.includes(p.rule)) out.off.push(p);
+    else if (p.kind === 'warning') out.warned.push(p);
     else if (p.kind === 'relative' && prevAgeH != null && prevAgeH > acceptAfterH) out.waived.push(p);
     else out.held.push(p);
   }
@@ -292,7 +313,7 @@ function main(argv, env) {
   const names = args.filter((a, i) => !a.startsWith('--') && !(ri >= 0 && i === ri + 1));
   if (!names.length || names.some(n => !FILES[n])) { console.error('usage: check-published-data.js [--dry-run] [--repo <dir>] ' + Object.keys(FILES).join('|') + ' …'); return 2; }
   const now = Date.now(), git = (a) => execFileSync('git', a, { cwd: repo, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-  const lines = []; let heldFiles = 0;
+  const lines = [], warnings = []; let heldFiles = 0;
   for (const name of names) {
     const f = FILES[name], abs = path.join(repo, f.path);
     let prevText = null, prev = null;
@@ -306,6 +327,7 @@ function main(argv, env) {
     const d = decide(name, problems, prev, now, env);
     for (const p of d.off) lines.push(`- \`${f.path}\`: rule \`${p.rule}\` is switched off (DATA_GATE_OFF) — ${p.msg}`);
     for (const p of d.waived) lines.push(`- \`${f.path}\`: rule \`${p.rule}\` waived, the published file is ${d.prevAgeH.toFixed(1)} h old — ${p.msg}`);
+    for (const p of d.warned) { lines.push(`- \`${f.path}\`: **warning** \`${p.rule}\` — ${p.msg}`); warnings.push(p); }
     if (!d.held.length) { lines.push(`- \`${f.path}\`: ok.`); continue; }
     heldFiles++;
     const all = [f.path].concat(f.with || []);
@@ -322,6 +344,7 @@ function main(argv, env) {
     : 'Data check: nothing held back.';
   const text = head + '\n\n' + lines.join('\n') + '\n';
   console.log(text);
+  if (env && env.GITHUB_ACTIONS) for (const p of warnings) console.log(`::warning title=${p.rule}::${p.msg}`);
   for (const k of ['GITHUB_STEP_SUMMARY', 'GATE_REPORT']) if (env && env[k]) { try { fs.appendFileSync(env[k], text + '\n'); } catch (e) { /* the report is a courtesy */ } }
   return heldFiles ? 1 : 0;
 }
@@ -329,6 +352,9 @@ function main(argv, env) {
 if (require.main === module) {
   let code = 2;
   try { code = main(process.argv, process.env); } catch (e) { console.error('check-published-data failed:', e && e.stack || e); }
+  // Proof for scripts/run-data-check.sh that the check really finished: Node also exits with 1 when
+  // a script cannot be loaded, and that must not look like "a file was held back".
+  if (process.env.GATE_RESULT) { try { fs.writeFileSync(process.env.GATE_RESULT, String(code)); } catch (e) { console.error('cannot write GATE_RESULT:', e.message); } }
   process.exit(code);
 }
 module.exports = { LIMITS, FILES, checkTerminal, checkDelegation, checkScores, checkRewards, decide, main, MAX_CREDITS, EPOCHS_PER_YEAR };

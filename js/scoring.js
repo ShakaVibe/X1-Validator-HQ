@@ -983,7 +983,7 @@
 
       return `
         <div class="perf-tooltip">
-          <div class="perf-tooltip-title">Performance Breakdown${breakdown.canonical ? '' : ' (7-epoch)'}</div>
+          <div class="perf-tooltip-title">Performance Breakdown${breakdown.canonical ? '' : ' (up to 7 epochs)'}</div>
           ${rows}
           ${flagRow}
           <div class="perf-tooltip-total">

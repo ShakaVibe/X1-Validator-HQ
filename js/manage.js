@@ -202,7 +202,9 @@
       document.getElementById('voteAccountAddress').textContent = shortenAddress(voteAccount);
       document.getElementById('voteAccountCopyBtn').innerHTML = getCopyButtonHtml(voteAccount);
       
-      // Reset stake accounts container
+      // Reset stake accounts (list and container): nothing of the validator shown before may stay
+      stakeAccounts = [];
+      stakeAccountsLoadFailed = false;
       document.getElementById('stakeAccountsContainer').innerHTML = '<div class="loading-text">Loading stake accounts...</div>';
       
       // Reset cached vote withdraw authority (re-fetched on selection)
@@ -572,8 +574,10 @@ Please give me the diagnostic commands to run on my server so you can help me id
         
         // Fetch validator's inflation rewards to calculate derived baseAPY
         let derivedBaseAPY = networkBaseRatePct(); // network base rate as the fallback
+        let rewardsIncomplete = false;
         try {
           const validatorRewards = await fetchTotalValidatorRewards(voteAccount, commission, 7);
+          rewardsIncomplete = !!(validatorRewards && validatorRewards.incomplete);
           if (validatorRewards && validatorRewards.length > 0) {
             const totalRewardsXNT = validatorRewards.reduce((sum, r) => sum + r.amount, 0) / 1e9;
             const avgEpochRewardsXNT = totalRewardsXNT / validatorRewards.length;
@@ -603,8 +607,8 @@ Please give me the diagnostic commands to run on my server so you can help me id
           derivedBaseAPY: derivedBaseAPY
         };
         
-        // Cache the result
-        stakeBreakdownCache[cacheKey] = {
+        // Cache the result (not when some reward requests failed: the next opening asks again)
+        if (!rewardsIncomplete) stakeBreakdownCache[cacheKey] = {
           timestamp: Date.now(),
           data: breakdownData
         };
@@ -1319,7 +1323,17 @@ Please give me the diagnostic commands to run on my server so you can help me id
       }
     }
 
+    // Loads the validator's stake accounts into the Manage window. Only the newest load may touch
+    // the window: every load takes a number, and an answer is dropped when a newer load has started
+    // or the window was closed or switched to another validator meanwhile (same idea as
+    // performSearch in js/cards.js). Without this, a slow answer for validator A replaced the list
+    // of validator B.
+    // Resolves to true when the list is up to date, false when the load failed or was dropped.
+    let _stakeAccountsLoadId = 0;
+    let stakeAccountsLoadFailed = false;
     async function fetchStakeAccounts(voteAccount) {
+      const myLoadId = ++_stakeAccountsLoadId;
+      const isStale = () => myLoadId !== _stakeAccountsLoadId || currentManageValidator?.voteAccount !== voteAccount;
       try {
         // Fetch current epoch first
         const epochInfo = await rpcCall('getEpochInfo');
@@ -1331,37 +1345,18 @@ Please give me the diagnostic commands to run on my server so you can help me id
         // from #0 because the global was still null.
         currentEpochData = epochInfo;
         
-        // Fetch stake accounts delegated to this validator
-        const response = await fetch(RPC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'getProgramAccounts',
-            params: [
-              'Stake11111111111111111111111111111111111111',
-              {
-                encoding: 'jsonParsed',
-                filters: [
-                  {
-                    memcmp: {
-                      offset: 124,
-                      bytes: voteAccount
-                    }
-                  }
-                ]
-              }
-            ]
-          })
-        });
+        // Fetch stake accounts delegated to this validator. rpcCall throws on a JSON-RPC error, so
+        // "the RPC could not answer" never looks like "this validator has no stake accounts".
+        const result = await rpcCall('getProgramAccounts', [
+          'Stake11111111111111111111111111111111111111',
+          { encoding: 'jsonParsed', filters: [{ memcmp: { offset: 124, bytes: voteAccount } }] }
+        ]);
+        if (!Array.isArray(result)) throw new Error('Unexpected answer from the RPC');
+        if (isStale()) return false;
         
-        const data = await response.json();
-        stakeAccounts = [];
-        
-        if (data.result && data.result.length > 0) {
+        if (result.length > 0) {
           // First pass: build basic record + naive state from delegation epochs
-          const basicRecords = data.result.map(acc => {
+          const basicRecords = result.map(acc => {
             const info = acc.account.data.parsed?.info || {};
             const stake = info.stake || {};
             const delegation = stake.delegation || {};
@@ -1448,17 +1443,30 @@ Please give me the diagnostic commands to run on my server so you can help me id
             rec.activationDataLoaded = false;
           });
           
+          if (isStale()) return false;   // the stake history read above can be slow too
+          stakeAccountsLoadFailed = false;
           stakeAccounts = basicRecords.sort((a, b) => b.lamports - a.lamports);
           
           renderStakeAccounts();
         } else {
+          stakeAccountsLoadFailed = false;
+          stakeAccounts = [];
           document.getElementById('stakeAccountsContainer').innerHTML = 
             '<div class="loading-text">No stake accounts found</div>';
         }
+        return true;
       } catch (e) {
         console.error('Error fetching stake accounts:', e);
-        document.getElementById('stakeAccountsContainer').innerHTML = 
-          '<div class="loading-text">Error loading stake accounts</div>';
+        if (isStale()) return false;
+        // The accounts loaded before (if any) stay in memory for the panels that are open; the
+        // list itself says that it could not be loaded.
+        stakeAccountsLoadFailed = true;
+        document.getElementById('stakeAccountsContainer').innerHTML = `
+          <div class="loading-text">
+            <div>Error loading stake accounts</div>
+            <button data-action="stake-accounts-retry" style="margin-top: 0.5rem; padding: 0.25rem 0.75rem; background: var(--accent-cyan); border: none; border-radius: 4px; color: var(--bg-primary); cursor: pointer; font-size: 0.75rem; font-weight: 500;">Retry</button>
+          </div>`;
+        return false;
       }
     }
 
@@ -2003,7 +2011,9 @@ Please give me the diagnostic commands to run on my server so you can help me id
         '<div class="loading-text">Refreshing stake accounts...</div>';
       
       // Fetch stake accounts and re-select after
-      fetchStakeAccounts(currentManageValidator.voteAccount).then(() => {
+      fetchStakeAccounts(currentManageValidator.voteAccount).then((loaded) => {
+        if (loaded === false) return;   // failed (the list says so) or no longer wanted
+        showToast('Stake accounts refreshed');
         // Re-select the current account to refresh details
         if (currentSelection && currentSelection.startsWith('stake-')) {
           // Wait a bit for the stake accounts to render
@@ -2012,8 +2022,6 @@ Please give me the diagnostic commands to run on my server so you can help me id
           }, 100);
         }
       });
-      
-      showToast('Stake accounts refreshed');
     }
 
     function selectAccount(accountType) {
@@ -2286,7 +2294,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
           // Re-render the stake list now that the vote withdrawer is known,
           // so self-stake badges (withdrawer-match) resolve correctly even if
           // the stake accounts finished loading first.
-          if (typeof stakeAccounts !== 'undefined' && stakeAccounts && stakeAccounts.length > 0) {
+          if (typeof stakeAccounts !== 'undefined' && stakeAccounts && stakeAccounts.length > 0 && !stakeAccountsLoadFailed) {
             renderStakeAccounts();
           }
           
@@ -2782,7 +2790,9 @@ Please give me the diagnostic commands to run on my server so you can help me id
       }
       
       if (stakeAccounts.length < 2) {
-        alert('You need at least 2 stake accounts to merge.');
+        alert(stakeAccountsLoadFailed
+          ? 'The stake accounts could not be loaded. Use Retry in the stake accounts list first.'
+          : 'You need at least 2 stake accounts to merge.');
         return;
       }
       
@@ -4689,6 +4699,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
       'wallet-popup-connect': (el) => { const p = el.closest('.wallet-required-popup'); if (p) p.remove(); connectWallet(); },
       'wallet-popup-close':   (el) => { const p = el.closest('.wallet-required-popup'); if (p) p.remove(); },
       'select-account':       (el, e, d) => selectAccount(d.account),
+      'stake-accounts-retry': () => refreshStakeAccounts(),
       'merge-toggle':         (el, e, d) => toggleMergeStakeSelection(d.pubkey),
       'merge-toggle-box':     (el, e, d) => { e.stopPropagation(); toggleMergeStakeSelection(d.pubkey); },
       'redelegate-select':    (el, e, d) => selectRedelegateValidator(d.vote, d.name),

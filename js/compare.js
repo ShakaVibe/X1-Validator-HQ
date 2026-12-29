@@ -52,6 +52,22 @@
       }, 200);
     }
 
+    // The window the compared skip rates really cover, for the row label: "7-epoch avg", or
+    // "3–7-epoch avg" when the validators had leader slots in a different number of epochs.
+    function compareSkipWindow(validators) {
+      const counts = [];
+      let live = false;   // at least one validator only has the running epoch's rate
+      for (const v of validators) {
+        const h = v.skipRateHistory;
+        if (h && h.avgSkipRate != null) counts.push(Number(h.epochCount) || (h.epochs || []).length);
+        else if (v.skipRate != null) live = true;
+      }
+      const known = counts.filter(n => n > 0);
+      if (!known.length) return 'this epoch';
+      const lo = Math.min(...known), hi = Math.max(...known);
+      return `${lo === hi ? hi : lo + '–' + hi}-epoch avg${live ? ' / this epoch' : ''}`;
+    }
+
     function focusCompareSearch() {
       document.getElementById('compareSearchInput').focus();
     }
@@ -223,14 +239,14 @@
             if (v.lastEpochReward !== undefined) {
               return formatNumber(v.lastEpochReward, 2) + ' XNT';
             }
-            return 'Loading...';
+            return 'N/A';   // the lookup is over by the time the table is drawn: failed or not indexed
           },
-          getRaw: v => v.lastEpochReward || 0,
+          getRaw: v => v.lastEpochReward ?? -1,
           higherIsBetter: true,
           getColor: () => 'var(--success)'
         },
         { 
-          label: 'Skip Rate (7d avg)', 
+          label: `Skip Rate (${compareSkipWindow(compareValidators)})`,
           getValue: v => {
             const rate = v.skipRateHistory?.avgSkipRate ?? v.skipRate;
             return rate !== null && rate !== undefined ? rate.toFixed(2) + '%' : 'N/A';

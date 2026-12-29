@@ -99,6 +99,22 @@ ok(R(d => { d.epochs = d.epochs.map(e => e + 1); for (const e of Object.values(d
 ok(R(d => { delete d.pv; Object.values(d.validators).forEach(e => { delete e.cr; }); }, p => { delete p.pv; }).length === 0, 'a ledger without the credits columns passes (older builder)');
 ok(R(d => { Object.values(d.validators).slice(0, 12).forEach(e => { e.cr = e.cr.map(() => 0); }); }).length === 0, '6 % of the validators offline for the whole window is normal');
 
+// rewards.pv-missing: same ledger, epochs 456..491; nulls given by epoch number
+{
+  const shift = (d) => { d.epochs = d.epochs.map(e => e + 45); d.currentEpoch += 45; };
+  const P = (nulls, moreShift) => R(d => { shift(d); if (moreShift) d.epochs = d.epochs.map(e => e + moreShift); for (const ep of nulls) d.pv[d.epochs.indexOf(ep)] = null; }, p => { shift(p); if (moreShift) p.epochs = p.epochs.map(e => e + moreShift); for (const ep of nulls) p.pv[p.epochs.indexOf(ep)] = null; });
+  only(P([488, 489]), 'rewards.pv-missing', 'warning', 'no network rate for two epochs in a row');
+  { const pr = P([479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489]); only(pr, 'rewards.pv-missing', 'warning', 'the real gap of December, epochs 479-489'); ok(pr.length === 1 && /479–489/.test(pr[0].msg), '… is one warning that names the whole range', pr); }
+  ok(P([491]).length === 0, 'the newest epoch without a rate is normal (grace period)');
+  ok(P([490, 491]).length === 0, 'the newest epoch does not count towards the two');
+  only(P([489, 490, 491]), 'rewards.pv-missing', 'warning', 'two before the newest, and the newest');
+  ok(P([485, 487, 489]).length === 0, 'single epochs without a rate are not flagged');
+  ok(P([470, 471, 472]).length === 0 && P([477, 478, 479]).length === 0, 'epochs before 479 are not looked at');
+  const d = G.decide('rewards', P([488, 489]), { generatedAt: iso(NOW - H) }, NOW, {});
+  ok(d.held.length === 0 && d.warned.length === 1, 'a warning never holds the file back');
+  ok(G.decide('rewards', P([488, 489]), null, NOW, { DATA_GATE_OFF: 'rewards.pv-missing' }).warned.length === 0, 'DATA_GATE_OFF silences it');
+}
+
 // decide(): waiving and switching off
 const rel = [{ rule: 'scores.median-change', kind: 'relative', msg: 'x' }], abs = [{ rule: 'scores.range', kind: 'absolute', msg: 'y' }];
 const both = rel.concat(abs);
@@ -141,6 +157,13 @@ try {
   ok(/delegation\.json`: unchanged in this run/.test(r.out), 'an unchanged file is reported as unchanged, not checked');
   ok(/rewards\.json` was NOT published/.test(r.out) && /`rewards\.pv-range` \(absolute\)/.test(r.out) && fs.readFileSync(report, 'utf8').includes('rewards.pv-range'), 'the report names the file and the rule, on stdout and in GATE_REPORT');
   ok(git('status', '--porcelain', 'data/rewards.json').trim() === '', 'git sees no change in the ledger: the commit step will not publish it');
+
+  // 2b. a warning: published anyway, but visible in the report and as an annotation on the run
+  { const l = rewards(now); l.epochs = l.epochs.map(e => e + 45); l.pv[NE - 4] = l.pv[NE - 3] = null; write('rewards.json', l);
+    r = run(['rewards'], { GATE_REPORT: report, GITHUB_ACTIONS: 'true' });
+    ok(r.code === 0 && read('rewards.json') !== published['rewards.json'], 'no rate for two epochs: exit 0, the ledger stays as built', r);
+    ok(/\*\*warning\*\* `rewards\.pv-missing`/.test(r.out) && /::warning title=rewards\.pv-missing::/.test(r.out) && fs.readFileSync(report, 'utf8').includes('rewards.pv-missing'), '… and the warning is in the report and on the run', r.out);
+    git('checkout', 'HEAD', '--', 'data/rewards.json'); }
 
   // 3. bad scores: scores.json AND history.json go back together
   const badScores = scores(now); Object.values(badScores.validators).forEach(v => { v.score = Math.max(0, v.score - 8); });

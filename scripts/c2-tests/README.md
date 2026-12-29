@@ -17,7 +17,9 @@ reads the verdict lines (0 violations, positive control refused, no page errors)
 
 The node suites need no browser: `node scripts/test-version.js`, `node scripts/test-compute-scores.js`,
 `node scripts/test-rewards-ledger.js`, `node scripts/test-alerts-bot.js`,
-`node scripts/test-check-published-data.js` (the data check that runs before the bots publish).
+`node scripts/test-check-published-data.js` (the data check that runs before the bots publish),
+`node scripts/test-data-workflows.js` (the publishing steps of the two data workflows, taken from the
+yml files and run against a throw-away repository: a data check that crashes publishes nothing).
 
 ## The suites
 
@@ -287,3 +289,15 @@ split's original) keep back their own reserve; opening Manage Validator makes no
 RPC's figure: Create Stake's summary, MAX and transaction (the System createAccount instruction is decoded: 1 XNT
 + 3,000,000), the split's minimum and its createAccount pre-fund. Rent call failing → the formula. Static: no
 2,282,880 literal in `js/`, rent asked only through `fetchRentExemptLamports`. Against the code before: 11 of 20 fail.
+
+**Failed lookups (2026-12-28)** — `fetchStakeAccounts` in `js/manage.js`, `fetchTotalValidatorRewards` in
+`js/core.js`, the skip-rate row in `js/compare.js`:
+
+    node scripts/c2-tests/failed-lookups-test.js "$PWD"
+
+A healthy mock RPC that returns a JSON-RPC error only for the calls under test. Manage Validator: the error state
+with Retry instead of "No stake accounts found"; late answers for another validator, a closed window or an older
+load are dropped. Rewards: an epoch whose vote or self-stake request failed is left out and the result is not
+cached; "not indexed yet" stays a different thing; 600 self-stake accounts go out in chunks of 250. Then the tile,
+the portfolio total, the XNT chart, the breakdown cache and the comparison table. Against the code before: 28 of
+38 checks fail.

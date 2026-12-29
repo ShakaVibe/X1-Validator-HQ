@@ -766,7 +766,6 @@
       }
     })();
     let rewardsHistory = {};
-    let inflationRewardsCache = {}; // Cache for inflation rewards by vote account
     let currentEpochNumber = null;
 
     // Live epoch length (slots), refreshed whenever getEpochInfo is fetched.
@@ -1118,85 +1117,27 @@
       lastCooldownFraction: lastClusterCooldownFraction
     };
 
-    async function fetchInflationRewards(voteAccount, numEpochs = 30) {
-      // Check cache first - include numEpochs in cache key
-      const cacheKey = `${voteAccount}-${numEpochs}`;
-      const cached = inflationRewardsCache[cacheKey];
-      if (cached && cached.timestamp > Date.now() - 300000) { // 5 min cache
-        return cached.data;
-      }
-      
-      try {
-        // Epoch info — deduped/coalesced across concurrent reward fetches
-        const epochInfo = await getEpochInfoCached();
-        currentEpochNumber = epochInfo.epoch; currentSlotsInEpoch = epochInfo.slotsInEpoch;
-        
-        // Fetch all epochs (starting from currentEpoch - 1)
-        const epochsToFetch = [];
-        for (let i = 1; i <= Math.min(numEpochs, currentEpochNumber); i++) {
-          epochsToFetch.push(currentEpochNumber - i);
-        }
-        
-        // Batch requests to avoid overwhelming RPC (50 at a time)
-        const batchSize = 50;
-        const allRewards = [];
-        
-        for (let i = 0; i < epochsToFetch.length; i += batchSize) {
-          const batch = epochsToFetch.slice(i, i + batchSize);
-          
-          const epochPromises = batch.map(async (epoch) => {
-            try {
-              const response = await fetch(RPC_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  jsonrpc: '2.0',
-                  id: 1,
-                  method: 'getInflationReward',
-                  params: [[voteAccount], { epoch: epoch }]
-                })
-              });
-              
-              const data = await response.json();
-              if (data.result && data.result[0]) {
-                return {
-                  epoch: epoch,
-                  amount: data.result[0].amount,
-                  postBalance: data.result[0].postBalance,
-                  commission: data.result[0].commission
-                };
-              }
-              return null;
-            } catch (e) {
-              console.warn(`Failed to fetch reward for epoch ${epoch}:`, e);
-              return null;
-            }
-          });
-          
-          const batchResults = await Promise.all(epochPromises);
-          allRewards.push(...batchResults.filter(r => r !== null));
-        }
-        
-        // Sort by epoch descending (most recent first)
-        allRewards.sort((a, b) => b.epoch - a.epoch);
-        
-        // Cache the results
-        inflationRewardsCache[cacheKey] = {
-          timestamp: Date.now(),
-          data: allRewards
-        };
-        
-        return allRewards;
-      } catch (e) {
-        console.error('Error fetching inflation rewards:', e);
-        return [];
-      }
+    // Inflation rewards of any number of accounts for one epoch, aligned to `addresses` (null = no
+    // reward). Throws when any part of the request fails, so a failed read can never be mistaken
+    // for "earned nothing". The RPC refuses requests above ~350 addresses (HTTP 413), hence the
+    // chunks — same size as scripts/build-rewards-ledger.js.
+    const INFLATION_REWARD_CHUNK = 250;
+    async function inflationRewardsFor(addresses, epoch) {
+      const chunks = [];
+      for (let i = 0; i < addresses.length; i += INFLATION_REWARD_CHUNK) chunks.push(addresses.slice(i, i + INFLATION_REWARD_CHUNK));
+      const parts = await Promise.all(chunks.map(async (chunk) => {
+        const res = await rpcCall('getInflationReward', [chunk, { epoch }]);
+        if (!Array.isArray(res) || res.length !== chunk.length) throw new Error('Unexpected getInflationReward answer');
+        return res;
+      }));
+      return parts.flat();
     }
 
-    // Get cached inflation rewards or empty array
-    function getCachedInflationRewards(voteAccount) {
-      const cached = inflationRewardsCache[voteAccount];
-      return cached ? cached.data : [];
+    // The RPC answers for the epoch that just ended with an error until its rewards are paid out:
+    // -32004 block not available, -32014 status not available yet, -32017 rewards being
+    // distributed. That is "not yet", not a failed request — but only for the newest epoch.
+    function isRewardPendingError(err, epoch) {
+      return !!err && [-32004, -32014, -32017].includes(err.code) && epoch >= currentEpochNumber - 1;
     }
 
     // ===========================================================
@@ -1269,6 +1210,10 @@
     // for the last `numEpochs` completed epochs, newest first. Rows come from
     // the hourly rewards ledger (data/rewards.json) whenever it covers the
     // epoch; only uncovered epochs go to the RPC (fetchTotalValidatorRewardsLive).
+    // An epoch whose request FAILED is left out of the result — never returned as 0 — and the
+    // returned array then carries `incomplete = true`: such a result is not cached here, and
+    // callers must not cache it either. (`indexed: false` is different: the RPC answered, there is
+    // no reward for that epoch yet.)
     async function fetchTotalValidatorRewards(voteAccount, commission, numEpochs = 30) {
       // Check cache first
       const cacheKey = `${voteAccount}_total_${numEpochs}`;
@@ -1316,13 +1261,14 @@
           : [];
 
         const byEpoch = new Map(ledgerRows);
-        for (const r of liveRows) byEpoch.set(r.epoch, r);
+        for (const r of liveRows) { if (r.failed) byEpoch.delete(r.epoch); else byEpoch.set(r.epoch, r); }
         const rewards = Array.from(byEpoch.values()).sort((a, b) => b.epoch - a.epoch);
+        if (liveRows.some(r => r.failed)) rewards.incomplete = true;
 
-        // Cache only if the most recent epoch has real indexed data.
-        // Caching a not-yet-indexed result would poison the cache for 5 minutes
-        // and force users to see stale zeros.
-        if (rewards.length > 0 && rewards[0].indexed) {
+        // Cache only a full window whose most recent epoch has real indexed data.
+        // Caching a not-yet-indexed or partly failed result would poison the cache
+        // for 5 minutes and force users to see stale zeros or gaps.
+        if (rewards.length > 0 && rewards.length === epochsToFetch.length && rewards[0].indexed) {
           totalRewardsCache[cacheKey] = { timestamp: Date.now(), data: rewards };
         }
         if (ledgerRows.size) {
@@ -1330,196 +1276,88 @@
         }
         return rewards;
       } catch (e) {
+        // (This used to fall back to the vote account's rewards alone, which then stood on the
+        // site as the validator's total, without its self-stake rewards.)
         console.error('Error fetching total validator rewards:', e);
-        // Fallback to just vote account rewards
-        return fetchInflationRewards(voteAccount, numEpochs);
+        const none = [];
+        none.incomplete = true;
+        return none;
       }
     }
 
     // Live RPC path: one getInflationReward per epoch for the vote account,
     // plus one per epoch for its self-stake accounts. `knownSelfAccounts`
     // (from the ledger) skips the getAccountInfo + getProgramAccounts
-    // discovery. Returns rows for `epochsToFetch` only; never caches.
+    // discovery. Returns one row for each of `epochsToFetch`, newest first; never caches.
+    //   indexed: true                → amount is the real total (0 included)
+    //   indexed: false               → the RPC answered, but has no reward for that epoch (yet)
+    //   indexed: false, failed: true → a request for that epoch failed: the amount is UNKNOWN
     async function fetchTotalValidatorRewardsLive(voteAccount, commission, epochsToFetch, knownSelfAccounts) {
-      try {
-        let selfStakeAccounts = [];
+      const tag = `[${voteAccount.slice(0,8)}]`;
 
-        // Step 1: Fetch vote account rewards (commission) in parallel
-        const voteRewardsPromises = epochsToFetch.map(async (epoch) => {
-          try {
-            const response = await fetch(RPC_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                jsonrpc: '2.0',
-                id: 1,
-                method: 'getInflationReward',
-                params: [[voteAccount], { epoch: epoch }]
-              })
-            });
-            const data = await response.json();
-            // Distinguish "indexed with real value" vs "not indexed yet by RPC".
-            // A non-null amount (including 0) means the epoch is indexed.
-            if (data.result && data.result[0] && data.result[0].amount != null) {
-              return { epoch, amount: data.result[0].amount, indexed: true };
-            }
-            // null result, missing entry, or null amount = RPC hasn't indexed this epoch yet
-            return { epoch, amount: 0, indexed: false };
-          } catch (e) {
-            return { epoch, amount: 0, indexed: false };
-          }
-        });
-
-        // Step 2: Fetch vote account info to get authorizedWithdrawer
-        // (steps 2–4 are skipped when the ledger already knows the self-stake list)
-        let voteAccountWithdrawer = null;
-        let stakeData = { result: [] };
-        if (Array.isArray(knownSelfAccounts)) {
-          selfStakeAccounts = knownSelfAccounts;
-        } else try {
-          const voteAcctResponse = await fetch(RPC_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              jsonrpc: '2.0',
-              id: 1,
-              method: 'getAccountInfo',
-              params: [voteAccount, { encoding: 'jsonParsed' }]
-            })
-          });
-          const voteAcctData = await voteAcctResponse.json();
-          if (voteAcctData.result?.value?.data?.parsed?.info) {
-            voteAccountWithdrawer = voteAcctData.result.value.data.parsed.info.authorizedWithdrawer;
-          }
+      // Step 1: Vote account rewards (commission), one request per epoch, in parallel
+      const voteRewardsPromise = Promise.all(epochsToFetch.map(async (epoch) => {
+        try {
+          const [reward] = await inflationRewardsFor([voteAccount], epoch);
+          // A non-null amount (including 0) means the epoch is indexed.
+          return reward && reward.amount != null ? { amount: reward.amount, indexed: true } : { amount: 0, indexed: false };
         } catch (e) {
-          console.warn('Could not fetch vote account withdrawer:', e);
+          if (isRewardPendingError(e, epoch)) return { amount: 0, indexed: false };
+          console.warn(`${tag} vote reward for epoch ${epoch} failed:`, e && e.message || e);
+          return { amount: 0, indexed: false, failed: true };
         }
+      }));
 
-        // Step 3: Fetch stake accounts delegated to this validator
-        if (!Array.isArray(knownSelfAccounts)) {
-        const stakeResponse = await fetch(RPC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'getProgramAccounts',
-            params: [
-              'Stake11111111111111111111111111111111111111',
-              {
-                encoding: 'jsonParsed',
-                filters: [{ memcmp: { offset: 124, bytes: voteAccount } }]
-              }
-            ]
-          })
-        });
-        stakeData = await stakeResponse.json();
-        }
-
-        // Wait for vote rewards
-        const voteRewardsResults = await Promise.all(voteRewardsPromises);
-        
-        // Build vote rewards map by epoch, preserving indexed status
-        const rewardsByEpoch = {};
-        voteRewardsResults.forEach(r => {
-          rewardsByEpoch[r.epoch] = { amount: r.amount, indexed: r.indexed };
-        });
-
-        // Step 4: Identify self-stake accounts using WITHDRAWER MATCHING
-        // (same method as stake breakdown - much more accurate than reward rate analysis)
-        if (Array.isArray(knownSelfAccounts)) {
-          // already set from the ledger
-        } else if (stakeData.result && stakeData.result.length > 0 && voteAccountWithdrawer) {
-          // Check for user selections first
-          const userSelections = typeof getSelfStakeSelections === 'function' ? getSelfStakeSelections(voteAccount) : null;
-          
-          if (hasUserClassification(userSelections)) {
-            // Use user-selected self-stake accounts
-            selfStakeAccounts = userSelections.pubkeys;
-            console.log(`[${voteAccount.slice(0,8)}] Using ${selfStakeAccounts.length} user-selected self-stake accounts`);
-          } else {
-            // Match stake account withdrawers against vote account withdrawer
-            for (const acc of stakeData.result) {
-              const stakeInfo = acc.account.data.parsed?.info;
-              const stakeWithdrawer = stakeInfo?.meta?.authorized?.withdrawer;
-              
-              if (stakeWithdrawer === voteAccountWithdrawer) {
-                selfStakeAccounts.push(acc.pubkey);
-              }
-            }
-            console.log(`[${voteAccount.slice(0,8)}] Found ${selfStakeAccounts.length} self-stake accounts out of ${stakeData.result.length} total delegated (vote withdrawer: ${voteAccountWithdrawer?.slice(0,8)})`);
-          }
-        } else {
-          console.log(`[${voteAccount.slice(0,8)}] No stake accounts or no withdrawer - stakeData: ${stakeData.result?.length || 0}, withdrawer: ${voteAccountWithdrawer?.slice(0,8) || 'null'}`);
-        }
-
-        // Step 5: If we have self-stake accounts, fetch their rewards for all epochs
-        if (selfStakeAccounts.length > 0) {
-          // Batch epochs to avoid too many parallel requests
-          const batchSize = 50;
-          
-          for (let i = 0; i < epochsToFetch.length; i += batchSize) {
-            const batchEpochs = epochsToFetch.slice(i, i + batchSize);
-            
-            const selfStakePromises = batchEpochs.map(async (epoch) => {
-              try {
-                const response = await fetch(RPC_URL, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    jsonrpc: '2.0',
-                    id: 1,
-                    method: 'getInflationReward',
-                    params: [selfStakeAccounts, { epoch: epoch }]
-                  })
-                });
-                const data = await response.json();
-                if (data.result) {
-                  // Sum up all self-stake rewards for this epoch
-                  let totalSelfStakeReward = 0;
-                  data.result.forEach(r => {
-                    if (r && r.amount) totalSelfStakeReward += r.amount;
-                  });
-                  return { epoch, amount: totalSelfStakeReward };
-                }
-                return { epoch, amount: 0 };
-              } catch (e) {
-                return { epoch, amount: 0 };
-              }
-            });
-
-            const selfStakeResults = await Promise.all(selfStakePromises);
-            
-            // Add self-stake rewards to vote rewards
-            selfStakeResults.forEach(r => {
-              if (rewardsByEpoch[r.epoch] !== undefined) {
-                rewardsByEpoch[r.epoch].amount += r.amount;
-              } else {
-                // Shouldn't normally happen (vote rewards populated all epochs first),
-                // but handle gracefully
-                rewardsByEpoch[r.epoch] = { amount: r.amount, indexed: true };
-              }
-            });
-          }
-        }
-
-        // Step 6: Build final rewards array (sorted descending - most recent first)
-        const rewards = Object.entries(rewardsByEpoch)
-          .map(([epoch, v]) => ({
-            epoch: parseInt(epoch),
-            amount: v.amount,
-            indexed: v.indexed,
-            postBalance: 0,
-            commission: commission
-          }))
-          .sort((a, b) => b.epoch - a.epoch);
-
-        console.log(`Live rewards for ${voteAccount.slice(0,8)}...: vote + ${selfStakeAccounts.length} self-stake accounts, ${rewards.length} epochs`);
-        return rewards;
+      // Step 2: Self-stake accounts (known from the ledger, else looked up). null = the lookup
+      // failed, so no total can be given for any of these epochs.
+      let selfStakeAccounts = null;
+      try {
+        selfStakeAccounts = Array.isArray(knownSelfAccounts) ? knownSelfAccounts : await findSelfStakeAccounts(voteAccount);
       } catch (e) {
-        console.error('Error fetching live validator rewards:', e);
-        return [];
+        console.warn(`${tag} self-stake lookup failed:`, e && e.message || e);
       }
+      const voteRewards = await voteRewardsPromise;
+
+      // Step 3: Self-stake rewards, added to the vote rewards
+      const rows = await Promise.all(epochsToFetch.map(async (epoch, i) => {
+        const row = Object.assign({ epoch, postBalance: 0, commission }, voteRewards[i]);
+        const fail = () => Object.assign(row, { amount: 0, indexed: false, failed: true });
+        if (row.failed) return row;
+        if (selfStakeAccounts === null) return fail();
+        if (!selfStakeAccounts.length) return row;
+        try {
+          const selfRewards = await inflationRewardsFor(selfStakeAccounts, epoch);
+          row.amount += selfRewards.reduce((sum, x) => sum + (x && x.amount ? x.amount : 0), 0);
+          return row;
+        } catch (e) {
+          if (isRewardPendingError(e, epoch)) return Object.assign(row, { amount: 0, indexed: false });
+          console.warn(`${tag} self-stake rewards for epoch ${epoch} failed:`, e && e.message || e);
+          return fail();
+        }
+      }));
+      return rows.sort((a, b) => b.epoch - a.epoch);
+    }
+
+    // The validator's own stake accounts: the visitor's own classification if there is one, else
+    // every stake account whose withdrawer is the vote account's withdrawer (same method as the
+    // stake breakdown). Throws when the RPC cannot answer; [] means there really are none.
+    async function findSelfStakeAccounts(voteAccount) {
+      const [voteAcct, stakeAccts] = await Promise.all([
+        rpcCall('getAccountInfo', [voteAccount, { encoding: 'jsonParsed' }]),
+        rpcCall('getProgramAccounts', [
+          'Stake11111111111111111111111111111111111111',
+          { encoding: 'jsonParsed', filters: [{ memcmp: { offset: 124, bytes: voteAccount } }] }
+        ])
+      ]);
+      if (!voteAcct || !Array.isArray(stakeAccts)) throw new Error('Unexpected answer from the RPC');
+      const withdrawer = voteAcct.value?.data?.parsed?.info?.authorizedWithdrawer;
+      if (!stakeAccts.length || !withdrawer) return [];
+
+      const userSelections = typeof getSelfStakeSelections === 'function' ? getSelfStakeSelections(voteAccount) : null;
+      if (hasUserClassification(userSelections)) return userSelections.pubkeys;
+      return stakeAccts
+        .filter(acc => acc.account.data.parsed?.info?.meta?.authorized?.withdrawer === withdrawer)
+        .map(acc => acc.pubkey);
     }
 
     function formatNumber(num, decimals = 2) {
@@ -1801,7 +1639,11 @@
         })
       });
       const data = await response.json();
-      if (data.error) throw new Error(data.error.message);
+      if (data.error) {
+        const err = new Error(data.error.message);
+        err.code = data.error.code;   // lets callers tell "not yet" from "failed"
+        throw err;
+      }
       return data.result;
     }
 

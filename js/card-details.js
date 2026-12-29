@@ -243,8 +243,10 @@
             const APY_EPOCHS = 30;
             let derivedBaseAPY = networkBaseRatePct();
             const historicalAPY = { days7: null, days30: null, days90: null, days365: null };
+            let rewardsIncomplete = false;
             try {
               const validatorRewards = await fetchTotalValidatorRewards(voteAccount, commission, APY_EPOCHS);
+              rewardsIncomplete = !!(validatorRewards && validatorRewards.incomplete);
               if (validatorRewards && validatorRewards.length > 0) {
                 const divisor = selfStake + (delegatedStake * commission / 100);
                 const calcPeriodAPY = (days) => {
@@ -273,7 +275,9 @@
             breakdownData.derivedBaseAPY = derivedBaseAPY;
             breakdownData.historicalAPY = historicalAPY;
             breakdownData.apyPending = false;
-            stakeBreakdownCache[voteAccount] = { timestamp: Date.now(), data: breakdownData };
+            // Some reward requests failed: show what there is, but ask again on the next opening
+            if (rewardsIncomplete) delete stakeBreakdownCache[voteAccount];
+            else stakeBreakdownCache[voteAccount] = { timestamp: Date.now(), data: breakdownData };
             // Re-render only if this section is still showing (user may have
             // collapsed it or the cards were re-rendered meanwhile).
             const live = section.isConnected ? section : null;
@@ -585,8 +589,9 @@
           const rewards = await fetchTotalValidatorRewards(data.voteAccount, data.commission, 30);
           
           if (rewards && rewards.length > 0) {
-            // Sort by epoch (fetchInflationRewards already excludes current epoch)
-            const sortedRewards = rewards.sort((a, b) => a.epoch - b.epoch);
+            // Sort by epoch (fetchTotalValidatorRewards already excludes the current epoch)
+            // (sort a copy: the array is the cached one, which other readers expect newest first)
+            const sortedRewards = rewards.slice().sort((a, b) => a.epoch - b.epoch);
             
             const xntLabels = [];
             const xntData = [];
@@ -600,6 +605,7 @@
               // Store XNT data separately
               data.xntLabels = xntLabels;
               data.xntData = xntData;
+              data.xntIncomplete = !!rewards.incomplete;
               
               // Set current display to XNT
               data.labels = xntLabels;
@@ -651,7 +657,8 @@
       
       if (type === 'xnt') {
         // Check if we already have XNT data stored
-        if (data.xntLabels && data.xntData && data.xntData.length > 0) {
+        // (asked again when some of its epochs failed to load last time)
+        if (data.xntLabels && data.xntData && data.xntData.length > 0 && !data.xntIncomplete) {
           // Use stored XNT data
           const labels = data.xntLabels;
           const xntData = data.xntData;
@@ -677,12 +684,14 @@
           const rewards = await fetchTotalValidatorRewards(data.voteAccount, data.commission, 30);
           
           if (rewards.length > 0) {
-            const labels = rewards.map(r => r.epoch);
-            const xntData = rewards.map(r => r.amount / 1e9);
+            const sortedRewards = rewards.slice().sort((a, b) => a.epoch - b.epoch);   // oldest first, like the chart
+            const labels = sortedRewards.map(r => r.epoch);
+            const xntData = sortedRewards.map(r => r.amount / 1e9);
             
             // Store for later use
             data.xntLabels = labels;
             data.xntData = xntData;
+            data.xntIncomplete = !!rewards.incomplete;
             
             if (chartInstances[chartId]) {
               chartInstances[chartId].data.labels = labels;
@@ -802,7 +811,7 @@
           }
         });
         
-        // Sort epochs (fetchInflationRewards already excludes current epoch)
+        // Sort epochs (fetchTotalValidatorRewards already excludes the current epoch)
         let sortedEpochs = Array.from(allEpochs).sort((a, b) => a - b);
         sortedEpochs = sortedEpochs.slice(-30);
         
@@ -1259,7 +1268,7 @@
             }
           });
           
-          // Sort epochs (fetchInflationRewards already excludes current epoch)
+          // Sort epochs (fetchTotalValidatorRewards already excludes the current epoch)
           let sortedEpochs = Array.from(allEpochs).sort((a, b) => a - b);
           sortedEpochs = sortedEpochs.slice(-30);
           
