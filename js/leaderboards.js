@@ -14,7 +14,7 @@
     // ─────────────────────────────────────────────────────────────────────
     let delegationsData = null;
     let delegationsSource = 'both';        // 'both' | 'x1Labs' | 'ripper'
-    let delegationsLoading = false;
+    let delegationsPromise = null;         // the load in flight, shared by every caller
 
     // Fetch every delegated stake account where `stakerPubkey` is the
     // staker authority. We use jsonParsed encoding so we can read the
@@ -64,20 +64,19 @@
       };
     }
 
-    async function loadDelegationsData(force = false) {
-      if (delegationsData && !force) return delegationsData;
-      if (delegationsLoading) return null;
-      delegationsLoading = true;
-      try {
-        const [x1Labs, ripper] = await Promise.all([
+    // Resolves only once the data is in, and rejects when the load failed. While a load is running
+    // every caller gets that same promise: it used to resolve with null at once, and the renderer
+    // below called itself again on that null without ever letting the browser breathe — the tab froze.
+    function loadDelegationsData(force = false) {
+      if (delegationsData && !force) return Promise.resolve(delegationsData);
+      if (!delegationsPromise) {
+        delegationsPromise = Promise.all([
           fetchDelegationsFromStaker(X1_LABS_DELEGATOR),
           fetchDelegationsFromStaker(RIPPER_POOL_DELEGATOR),
-        ]);
-        delegationsData = { x1Labs, ripper };
-        return delegationsData;
-      } finally {
-        delegationsLoading = false;
+        ]).then(([x1Labs, ripper]) => (delegationsData = { x1Labs, ripper }))
+          .finally(() => { delegationsPromise = null; });
       }
+      return delegationsPromise;
     }
 
     function setDelegationsSource(source) {
@@ -744,12 +743,12 @@
           '<span style="display:inline-block;width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent-blue);border-radius:50%;animation:spin 1s linear infinite;vertical-align:middle;margin-right:0.5rem;"></span>' +
           'Fetching delegation data…</p>';
         // Try to start the fetch if it hasn't already started
-        loadDelegationsData()
-          .then(() => {
-            if (currentLeaderboard === 'delegations') renderDelegationsLeaderboard();
-          })
-          .catch(err => {
-            list.innerHTML = `<p style="text-align: center; color: var(--text-dim); padding: 2rem;">Could not load delegation data: ${err.message}</p>`;
+        loadDelegationsData().then(
+          () => { if (currentLeaderboard === 'delegations' && delegationsData) renderDelegationsLeaderboard(); },
+          err => {
+            if (currentLeaderboard !== 'delegations' || delegationsData) return;
+            list.innerHTML = '<p style="text-align: center; color: var(--text-dim); padding: 2rem;">Could not load delegation data: ' + escHtml((err && err.message) || 'no answer from the RPC') + '<br>' +
+              '<button data-action="lb-delegations-retry" style="margin-top: 0.75rem; padding: 0.25rem 0.75rem; background: var(--accent-cyan); border: none; border-radius: 4px; color: var(--bg-primary); cursor: pointer; font-size: 0.75rem; font-weight: 500;">Retry</button></p>';
           });
         return;
       }
@@ -898,4 +897,5 @@
       'lb-category': (el, e, d) => switchLeaderboard(d.category),
       'lb-credits-sort': (el, e, d) => setCreditsSort(d.creditsSort),
       'lb-lookup':   (el, e, d) => lookupValidator(d.vote),
+      'lb-delegations-retry': () => { if (currentLeaderboard === 'delegations') renderDelegationsLeaderboard(); },
     });

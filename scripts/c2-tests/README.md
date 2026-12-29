@@ -15,7 +15,7 @@ and shows the differing lines. After an intended change, read the diff, then ref
 output with `run-all.js "$PWD" --only <suite> --update` and commit it. For `csp-walk-test` the runner
 reads the verdict lines (0 violations, positive control refused, no page errors).
 
-The node suites need no browser: `node scripts/test-compute-scores.js`,
+The node suites need no browser: `node scripts/test-version.js`, `node scripts/test-compute-scores.js`,
 `node scripts/test-rewards-ledger.js`, `node scripts/test-alerts-bot.js`,
 `node scripts/test-check-published-data.js` (the data check that runs before the bots publish).
 
@@ -208,6 +208,20 @@ Each address is a link to `#/lookup/<vote>`. Click, Enter and a phone tap open t
 top of the Lookup tab; Ctrl/Cmd+click opens a new tab; one Back returns to the same row. The hover
 tooltip still works, is gone after the jump and never covers the link on narrow screens. Text style,
 sorting and filtering unchanged.
+
+**Batch of 2026-12-28** — three suites:
+
+    node scripts/c2-tests/delegations-board-test.js "$PWD"
+    node scripts/c2-tests/tx-status-test.js "$PWD"
+    node scripts/c2-tests/credits-epoch-test.js "$PWD"
+
+`delegations-board`: a cold load of `#/leaderboard/delegations` with a slow RPC. The page used to freeze
+there; now it keeps running, fetches each source once, and a failed load has a Retry button. 1300 and 375 px.
+`tx-status`: "no confirmation in time" is not "failed". A test wallet really signs against a mocked chain:
+Check Status, the three ways it ends, closing and reopening the modal, a lost answer to "send", all 13 flows;
+plus the commission dialog (whole percent only, the N+2 rule). The waits run 100 times faster.
+`credits-epoch`: credits are picked by epoch number, so a validator that stopped looks stopped (pace badge,
+fallback score, network averages); versions through `js/version.js`, also with a cached older index.html.
 
 **Base rate (audit #9, 2026-11-18)** — `validatorBaseRatePct` / `networkBaseRatePct` in `js/core.js`:
 

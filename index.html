@@ -1930,7 +1930,7 @@
             <input type="number" class="commission-input" id="commissionNewInput" placeholder="0" min="0" max="100" step="1">
             <span class="commission-input-unit">%</span>
           </div>
-          <div class="address-note">Commission can be set from 0% to 100%. Changes take effect next epoch.</div>
+          <div class="address-note">Commission can be set from 0% to 100%, in whole percent.</div>
         </div>
         
         <!-- Info Box -->
@@ -1941,12 +1941,12 @@
           </div>
         </div>
         
-        <!-- Epoch Limit Warning -->
+        <!-- When it takes effect (delayed commission updates, SIMD-0249, on X1 since epoch 404) -->
         <div class="commission-epoch-warning">
           <div class="warning-icon">⏱️</div>
           <div class="warning-text">
-            <strong>Once Per Epoch</strong>
-            <p>Commission can only be changed once per epoch. If you recently updated commission, you must wait until the next epoch.</p>
+            <strong>Applies After a Full Epoch</strong>
+            <p>A change made during epoch N first applies to the rewards earned in epoch N+2. Until then the old rate is paid. You can change it as often as you like: the rate that is set when epoch N+1 starts is the one that counts.</p>
           </div>
         </div>
         
@@ -3199,6 +3199,7 @@
   <!-- split: Site JS — plain classic scripts, run in this order at this position
        (this used to be one inline <script>; see scripts/assemble-monolith.js).
        Load-time code in one file must not call into a later file. -->
+  <script src="js/version.js"></script>
   <script src="js/core.js"></script>
   <script src="js/index-actions.js"></script>
   <script src="js/scoring.js"></script>

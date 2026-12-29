@@ -24,16 +24,8 @@
       const short = pk => pk ? pk.slice(0, 4) + '…' + pk.slice(-4) : '';
       const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'; };
 
-      function semver(v) {
-        const m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/);
-        return m ? [+m[1], +m[2], +m[3]] : null;
-      }
-      function semverGte(a, b) {
-        const x = semver(a), y = semver(b);
-        if (!x || !y) return false;
-        for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; }
-        return true;
-      }
+      const semver = v => X1Version.parse(v);                                             // js/version.js
+      const semverGte = (a, b) => !!semver(a) && !!semver(b) && X1Version.compare(a, b) >= 0;
 
       async function load(force) {
         if (_doc && !force && Date.now() - _loadedAt < RELOAD_MS) return _doc;

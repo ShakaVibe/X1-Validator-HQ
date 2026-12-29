@@ -99,6 +99,18 @@
       return String(sig);
     }
 
+    // First signature of a signed transaction (64 bytes) as the base58 string explorers use.
+    function signatureOf(signedTx) {
+      const bytes = signedTx && signedTx.signature;
+      if (!bytes || bytes.length !== 64) return null;
+      const ABC = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+      let n = 0n, out = '';
+      for (const b of bytes) n = n * 256n + BigInt(b);
+      while (n > 0n) { out = ABC[Number(n % 58n)] + out; n /= 58n; }
+      for (const b of bytes) { if (b !== 0) break; out = '1' + out; }
+      return out;
+    }
+
     // Build a link to a transaction on the X1 block explorer.
     const EXPLORER_TX_BASE = 'https://explorer.x1.xyz/tx/';
     function explorerTxUrl(signature) {
@@ -156,6 +168,7 @@
     // set by the caller. Throws on wallet rejection or a real send/preflight
     // error (so callers' existing catch blocks still work).
     async function signSendTx(connection, transaction) {
+      await assertNoUnconfirmedTx(connection);   // never a second one while the first may still land
       await refreshPriorityFee(connection);
       addPriorityFee(transaction);
       const provider = connectedWallet && connectedWallet.provider;
@@ -169,11 +182,22 @@
         // we know the blockhash the wallet signed matches what we'll confirm.
         const signed = await provider.signTransaction(transaction);
         rawTx = signed.serialize();
-        signature = await connection.sendRawTransaction(rawTx, {
-          skipPreflight: false,
-          preflightCommitment: 'confirmed',
-          maxRetries: 5
-        });
+        try {
+          signature = await connection.sendRawTransaction(rawTx, {
+            skipPreflight: false,
+            preflightCommitment: 'confirmed',
+            maxRetries: 5
+          });
+        } catch (e) {
+          // The RPC answered with an error (preflight, bad blockhash, …): it was not sent.
+          // Anything else (connection lost, 502, …) leaves that open, so go on to the
+          // confirmation step, which finds out, instead of calling it failed.
+          const answered = solanaWeb3.SendTransactionError && e instanceof solanaWeb3.SendTransactionError;
+          const sig = answered ? null : signatureOf(signed);
+          if (!sig) throw e;
+          console.warn('No answer from the RPC while sending; checking the chain instead:', e);
+          signature = sig;
+        }
       } else {
         // Wallet only supports signAndSendTransaction: it controls sending, so
         // no manual rebroadcast, but the priority fee still applies.
@@ -188,61 +212,102 @@
 
 
     // ───────────────────────────────────────────────
-    // Shared transaction-confirmation helper.
+    // Transaction confirmation, shared by every action modal.
     //
-    // A "block height exceeded" / "expired" error from confirmTransaction is a
-    // CONFIRMATION TIMEOUT, not proof of failure: the wallet's confirmation
-    // watcher stopped waiting at lastValidBlockHeight, but the transaction may
-    // still have landed (lagging RPC node, dropped websocket notification, or
-    // inclusion right around the deadline). On that specific error we re-check the
-    // signature on-chain a few times and only report failure if it genuinely
-    // failed or never appeared.
-    //
-    // Returns void on success. Throws on a real failure. Pass the same
-    // connection/signature/blockhash/lastValidBlockHeight used to send the tx.
-    async function confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, commitment = 'confirmed') {
+    // confirmTransaction giving up (block height exceeded, lost connection, …) is NOT proof of
+    // failure: the transaction may have landed. Only an on-chain error is. So there are three ends:
+    //   landed          confirmWithFallback returns and the flow shows its success
+    //   failed          confirmWithFallback throws (on-chain error, or never processed and no longer able to be)
+    //   not known yet   the modal says so, links the explorer, and its button becomes "Check Status".
+    //                   The flow stays parked in confirmWithFallback until a check finds one of the other two,
+    //                   so nobody is offered "Send" again while the first one can still land.
+    // A modal that is closed and opened again resets its button; assertNoUnconfirmedTx (called by
+    // signSendTx) refuses to send anything from the moment of sending until the transaction is settled.
+    // ───────────────────────────────────────────────
+    let _unconfirmedTx = null;   // { signature, lastValidBlockHeight } or null
+
+    function txError(message, signature) {
+      const e = new Error(message);
+      e.signature = signature;   // the flows link it to the explorer
+      return e;
+    }
+    const neverProcessed = (sig) => txError('the network never processed it and no longer can. Nothing changed on-chain, so it is safe to try again.', sig);
+    const onChainFailure = (sig, err) => txError('the network processed it but it failed on-chain: ' + JSON.stringify(err), sig);
+
+    // 'landed' | 'pending' | 'expired' | { err }. Throws when the RPC does not answer.
+    // "expired" needs the FINALIZED height past the blockhash's last valid block, read before the
+    // signature: from then on no block that could hold the transaction is still missing. The margin
+    // covers an RPC node behind the load balancer that lags a little.
+    const EXPIRY_MARGIN_BLOCKS = 32;
+    async function lookupTx(connection, tx) {
+      const height = await connection.getBlockHeight('finalized');
+      const st = await connection.getSignatureStatus(tx.signature, { searchTransactionHistory: true });
+      const v = st && st.value ? st.value : null;
+      if (v && v.err) return { err: v.err };
+      if (v && (v.confirmationStatus === 'confirmed' || v.confirmationStatus === 'finalized')) return 'landed';
+      return !v && height > tx.lastValidBlockHeight + EXPIRY_MARGIN_BLOCKS ? 'expired' : 'pending';
+    }
+
+    async function assertNoUnconfirmedTx(connection) {
+      const tx = _unconfirmedTx;
+      if (!tx) return;
+      let state;
+      try { state = await lookupTx(connection, tx); }
+      catch (e) { throw txError('not sent, because an earlier transaction is still unconfirmed and the network cannot be reached to check it. Please try again in a minute.', tx.signature); }
+      if (state === 'pending') throw txError('not sent, because an earlier transaction is still unconfirmed and may yet go through. Please try again in a minute.', tx.signature);
+      _unconfirmedTx = null;
+      if (state === 'landed') throw txError('not sent, because your earlier transaction did go through after all. Check the result first; if you still want to send another one, press the button again.', tx.signature);
+      // failed or never processed: nothing in the way
+    }
+
+    // Wait for `signature`. ui = { btn, show }: the modal's confirm button and its show…Message().
+    async function confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, ui) {
+      const tx = _unconfirmedTx = { signature, lastValidBlockHeight };
+      const settled = () => { if (_unconfirmedTx === tx) _unconfirmedTx = null; };
+      let failure = null;
       try {
-        const confirmation = await connection.confirmTransaction(
-          { signature, blockhash, lastValidBlockHeight },
-          commitment
-        );
-        if (confirmation && confirmation.value && confirmation.value.err) {
-          throw new Error('Transaction failed to confirm: ' + JSON.stringify(confirmation.value.err));
-        }
-        return; // confirmed cleanly
+        const confirmation = await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
+        failure = confirmation && confirmation.value ? confirmation.value.err : null;
+        settled();
+        if (!failure) return;
       } catch (e) {
-        const looksExpired = e && e.message && (
-          e.message.includes('block height exceeded') ||
-          e.message.includes('expired') ||
-          e.message.includes('TransactionExpired')
-        );
-        // Genuine failure (including a real on-chain error) — propagate as-is.
-        if (!looksExpired) throw e;
-
-        // Confirmation watcher gave up. Verify on-chain before declaring failure.
-        for (let attempt = 0; attempt < 3; attempt++) {
-          await new Promise(r => setTimeout(r, 2000));
-          let status;
-          try {
-            status = await connection.getSignatureStatus(signature, { searchTransactionHistory: true });
-          } catch (statusErr) {
-            console.error('getSignatureStatus failed during verification:', statusErr);
-            continue;
-          }
-          const v = status && status.value ? status.value : null;
-          if (!v) continue;
-          if (v.err) {
-            throw new Error('Transaction failed on-chain: ' + JSON.stringify(v.err));
-          }
-          if (v.confirmationStatus === 'confirmed' || v.confirmationStatus === 'finalized') {
-            return; // it landed successfully
-          }
-        }
-
-        const timeoutErr = new Error('the network did not confirm in time. Your transaction may still have gone through — please check before retrying.');
-        timeoutErr.isUnconfirmedTimeout = true;
-        throw timeoutErr;
+        console.warn('Confirmation gave up, checking the chain:', e);
       }
+      if (failure) throw onChainFailure(signature, failure);
+
+      // One look at the chain: { landed } | { error } | { pending } | { unreachable }
+      const look = async () => {
+        let state = null;
+        try { state = await lookupTx(connection, tx); } catch (e) { console.warn('Status check failed:', e); return { unreachable: true }; }
+        if (state === 'pending') return { pending: true };
+        settled();
+        if (state === 'landed') return { landed: true };
+        return { error: state === 'expired' ? neverProcessed(signature) : onChainFailure(signature, state.err) };
+      };
+
+      // ~30 s: long enough for the last valid block to be finalized, which usually settles it.
+      for (let attempt = 0; attempt < 14; attempt++) {
+        await new Promise(r => setTimeout(r, 2000));
+        const r = await look();
+        if (r.landed) return;
+        if (r.error) throw r.error;
+      }
+
+      await new Promise((resolve, reject) => {
+        const { btn, show } = ui, retry = btn.onclick;
+        const ask = (text) => { btn.disabled = false; btn.textContent = 'Check Status'; show(text, 'info', signature); };
+        const check = async () => {
+          btn.disabled = true;
+          btn.textContent = 'Checking...';
+          const r = await look();
+          if (btn.onclick !== check) return;   // the modal was opened again meanwhile
+          if (r.landed || r.error) { btn.onclick = retry; return r.landed ? resolve() : reject(r.error); }
+          ask(r.pending ? 'Still not confirmed. It may yet go through, so please do not send it again. Check once more in a minute.'
+                        : 'The network cannot be reached right now, so it is still unknown whether this went through. Please do not send it again; check once more in a minute.');
+        };
+        btn.onclick = check;
+        ask('Not confirmed in time. Your transaction may still have gone through, so please do not send it again yet. Press "Check Status" to look it up on-chain.');
+      });
     }
 
     async function confirmCreateStake() {
@@ -360,7 +425,7 @@
           showCreateStakeMessage('Transaction sent! Waiting for confirmation...', 'info');
           
           // Wait for confirmation
-          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showCreateStakeMessage });
           
           btn.textContent = 'Success!';
           btn.onclick = closeCreateStakeModal;
@@ -392,7 +457,7 @@
         } else if (e.message && e.message.includes('Plugin Closed')) {
           showCreateStakeMessage('Wallet closed unexpectedly. Please try again.', 'error');
         } else {
-          showCreateStakeMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error');
+          showCreateStakeMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error', e.signature);
         }
       }
     }
@@ -681,7 +746,7 @@
           btn.textContent = 'Confirming...';
           showSetWithdrawAuthorityMessage('Transaction sent! Waiting for confirmation...', 'info');
           
-          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showSetWithdrawAuthorityMessage });
           
           btn.textContent = 'Success!';
           btn.onclick = closeSetWithdrawAuthorityModal;
@@ -718,7 +783,7 @@
         if (e.message?.includes('User rejected') || e.message?.includes('cancelled')) {
           showSetWithdrawAuthorityMessage('Transaction cancelled by user.', 'error');
         } else {
-          showSetWithdrawAuthorityMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showSetWithdrawAuthorityMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
       }
     }
@@ -840,7 +905,7 @@
           btn.textContent = 'Confirming...';
           showSetStakeAuthorityMessage('Transaction sent! Waiting for confirmation...', 'info');
           
-          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showSetStakeAuthorityMessage });
           
           btn.textContent = 'Success!';
           btn.onclick = closeSetStakeAuthorityModal;
@@ -877,7 +942,7 @@
         if (e.message?.includes('User rejected') || e.message?.includes('cancelled')) {
           showSetStakeAuthorityMessage('Transaction cancelled by user.', 'error');
         } else {
-          showSetStakeAuthorityMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showSetStakeAuthorityMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
       }
     }
@@ -1423,7 +1488,7 @@
           // Wait for confirmation (robust: re-checks the signature on-chain a
           // few times on a "block height exceeded"/expired timeout before
           // reporting failure — same helper the rest of the app uses).
-          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showWithdrawMessage });
           
           btn.textContent = 'Success!';
           btn.onclick = closeWithdrawXntModal;
@@ -1445,17 +1510,6 @@
         console.error('Withdraw transaction error:', e);
         
         const btn = document.getElementById('withdrawConfirmBtn');
-
-        // confirmWithFallback already re-checks the signature on-chain before
-        // giving up, and flags a genuine confirmation timeout via
-        // isUnconfirmedTimeout. Treat that (or any raw expiry text) as "may
-        // still have landed" rather than a hard failure.
-        const looksExpired = e.isUnconfirmedTimeout || (e.message && (
-          e.message.includes('block height exceeded') ||
-          e.message.includes('expired') ||
-          e.message.includes('TransactionExpired')
-        ));
-
         btn.disabled = false;
         btn.textContent = 'Withdraw XNT';
         
@@ -1463,10 +1517,8 @@
           showWithdrawMessage('Transaction cancelled by user.', 'error');
         } else if (e.message && e.message.includes('Plugin Closed')) {
           showWithdrawMessage('Wallet closed unexpectedly. Please try again.', 'error');
-        } else if (looksExpired) {
-          showWithdrawMessage('Could not confirm in time. Your withdrawal may still have gone through — please check your balance before retrying.', 'error', signature);
         } else {
-          showWithdrawMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error');
+          showWithdrawMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error', e.signature);
         }
       }
     }
@@ -1558,10 +1610,14 @@
         return;
       }
       
-      const newCommission = parseInt(document.getElementById('commissionNewInput').value);
+      // Whole percent only: the instruction below carries one byte. parseInt() turned 7.5 into 7.
+      const entered = document.getElementById('commissionNewInput').value.trim();
+      const newCommission = /^\d+$/.test(entered) ? Number(entered) : NaN;
       
-      if (isNaN(newCommission) || newCommission < 0 || newCommission > 100) {
-        showCommissionMessage('Please enter a valid commission rate (0-100).', 'error');
+      if (!(newCommission >= 0 && newCommission <= 100)) {
+        showCommissionMessage(/^\d*\.\d+$/.test(entered)
+          ? `${entered}% is not possible here: please enter a whole number from 0 to 100, without decimals.`
+          : 'Please enter a whole number from 0 to 100.', 'error');
         return;
       }
       
@@ -1625,13 +1681,17 @@
           showCommissionMessage('Transaction sent! Waiting for confirmation...', 'info');
           
           // Wait for confirmation
-          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showCommissionMessage });
           
           btn.textContent = 'Success!';
           btn.onclick = closeCommissionModal;
           btn.disabled = false;
           document.getElementById('commissionCancelBtn').textContent = 'Close';
-          showCommissionMessage(`Commission updated to ${newCommission}%! Signature: ${signature.slice(0, 16)}...`, 'success', signature);
+          // Delayed commission updates (SIMD-0249, active on X1 since epoch 404): rewards of epoch
+          // E use the rate that was set at the start of epoch E-1, so a change made now counts from
+          // the epoch after next.
+          const setIn = networkEpochNow();
+          showCommissionMessage(`Commission set to ${newCommission}%! It applies to rewards earned from ${setIn === null ? 'the epoch after next' : 'epoch ' + (setIn + 2)} on; until then the old rate is paid. Signature: ${signature.slice(0, 16)}...`, 'success', signature);
           
           // Update the local state
           currentManageValidator.commission = newCommission;
@@ -1653,9 +1713,9 @@
         if (e.message && (e.message.includes('User rejected') || e.message.includes('rejected'))) {
           showCommissionMessage('Transaction cancelled by user.', 'error');
         } else if (e.message && (e.message.includes('Plugin Closed') || e.message.includes('simulation') || e.message.includes('0x0'))) {
-          showCommissionMessage('Transaction failed. Note: Commission can only be changed once per epoch. If you recently changed commission, please wait until the next epoch.', 'error');
+          showCommissionMessage('The transaction did not go through. Check that the connected wallet is the withdraw authority and holds a little XNT for the fee, then try again.', 'error', e.signature);
         } else {
-          showCommissionMessage(`Transaction failed: ${e.message || 'Unknown error'}. Note: Commission can only be changed once per epoch.`, 'error');
+          showCommissionMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error', e.signature);
         }
       }
     }
@@ -1934,7 +1994,7 @@
         const signature = await signSendTx(connection, transaction);
         btn.textContent = 'Confirming...';
         showIdentityMessage('Transaction sent! Waiting for confirmation...', 'info');
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showIdentityMessage });
 
         btn.textContent = 'Success!';
         btn.onclick = closeIdentityModal;
@@ -1954,7 +2014,7 @@
         btn.textContent = 'Update Identity';
         const m = (e && e.message) || 'Unknown error';
         if (/reject/i.test(m)) showIdentityMessage('Transaction cancelled by user.', 'error');
-        else showIdentityMessage('Transaction failed: ' + m, 'error');
+        else showIdentityMessage('Transaction failed: ' + m, 'error', e && e.signature);
       }
     }
 
@@ -2218,7 +2278,7 @@
         btn.textContent = 'Confirming...';
         showChangeVoteAuthorityMessage('Transaction sent! Waiting for confirmation...', 'info');
         
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showChangeVoteAuthorityMessage });
         
         const typeLabel = voteAuthorityType === 'vote' ? 'Vote' : 'Withdraw';
         btn.textContent = 'Success!';
@@ -2238,7 +2298,7 @@
         if (e.message?.includes('User rejected') || e.message?.includes('cancelled')) {
           showChangeVoteAuthorityMessage('Transaction cancelled by user.', 'error');
         } else {
-          showChangeVoteAuthorityMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showChangeVoteAuthorityMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
         
         btn.disabled = false;

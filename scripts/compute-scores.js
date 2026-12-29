@@ -11,6 +11,7 @@
  *
  * FORMULA v2 (weights sum to 100%):
  *   Vote Efficiency  30%  credits earned vs network avg, last 7 completed epochs
+ *                         (by epoch number; an epoch without votes counts as 0 — v2.2)
  *   Skip Rate        20%  7-epoch aggregate, CONFIDENCE-WEIGHTED (small samples
  *                         are blended toward the network rate so 1-skip-of-2
  *                         doesn't nuke a small validator)
@@ -34,10 +35,13 @@
 
 const fs = require('fs');
 const path = require('path');
+const X1Version = require('../js/version.js');   // the version parser shared with the site
 
 const RPC_URL = process.env.X1_RPC_URL || 'https://rpc.mainnet.x1.xyz';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
-const FORMULA_VERSION = 2.1;
+// 2.2 (2026-12-28): missed epochs count as 0 credits. A new number also tells
+// check-published-data.js that scores may move in that one run.
+const FORMULA_VERSION = 2.2;
 
 const SKIP_EPOCHS = 7;             // completed epochs of skip-rate history
 const CREDIT_EPOCHS = 7;           // completed epochs of credit history
@@ -191,23 +195,28 @@ function scoreUptime(pct) {
   ]);
 }
 
-function parseVersion(v) {
-  return String(v).split('.').map(n => parseInt(n, 10) || 0);
-}
-function compareVersions(a, b) {
-  const pa = parseVersion(a), pb = parseVersion(b);
-  for (let i = 0; i < 3; i++) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+// Credits earned in each of the last CREDIT_EPOCHS COMPLETED epochs, picked by epoch NUMBER, newest
+// first: [{ epoch, earned, voted }]. A delinquent validator's newest entry is the epoch it stopped
+// in, not the current one, so counting back from the end of the list scored it on its last good
+// week for ever. An epoch without an entry after the first one on record is 0 credits; epochs
+// before that are left out (same rule as creditsRow in build-rewards-ledger.js).
+function completedCredits(hist, currentEpoch) {
+  const list = hist.filter(e => e && e.length >= 3);
+  if (!list.length) return [];
+  const byEpoch = new Map(list.map(e => [e[0], e[1] - e[2]]));
+  const out = [];
+  for (let ep = currentEpoch - 1; ep >= currentEpoch - CREDIT_EPOCHS && ep >= list[0][0]; ep--) {
+    out.push({ epoch: ep, earned: byEpoch.get(ep) || 0, voted: byEpoch.has(ep) });
   }
-  return 0;
+  return out;
 }
 
 function scoreVersion(version, latest) {
   if (!version) return { score: 50, details: 'Unknown version' };
   if (!latest) return { score: 75, details: `v${version}` };
-  const cmp = compareVersions(version, latest);
-  if (cmp >= 0) return { score: 100, details: `v${version} ✓ latest` };
-  const cur = parseVersion(version), top = parseVersion(latest);
+  if (X1Version.compare(version, latest) >= 0) return { score: 100, details: `v${version} ✓ latest` };
+  const parts = (v) => { const p = X1Version.parse(v); return p ? [p.major, p.minor] : [0, 0]; };
+  const cur = parts(version), top = parts(latest);
   if (cur[0] < top[0]) {
     const majorDiff = top[0] - cur[0];
     if (majorDiff >= 2) return { score: 20, details: `v${version} (very outdated)` };
@@ -249,20 +258,14 @@ async function main() {
   // --- 2. Node versions ----------------------------------------------------
   const clusterNodes = await rpc('getClusterNodes').catch(() => []);
   const versionByNode = {};
-  const versionCounts = {};
   for (const n of clusterNodes) {
     if (n.pubkey && n.version) {
       versionByNode[n.pubkey] = n.version;
-      versionCounts[n.version] = (versionCounts[n.version] || 0) + 1;
     }
   }
-  // "Latest" = highest semver run by at least 3 nodes (ignores one-off test builds)
-  let latestVersion = null;
-  for (const [ver, count] of Object.entries(versionCounts)) {
-    if (count >= 3 && (!latestVersion || compareVersions(ver, latestVersion) > 0)) {
-      latestVersion = ver;
-    }
-  }
+  // "Latest" = highest final version run by at least 3 nodes (ignores one-off test builds and
+  // pre-releases such as 4.2.0-rc.1)
+  const latestVersion = X1Version.latest(Object.values(versionByNode), 3);
   console.log(`[scores] latest version in use: ${latestVersion || 'unknown'}`);
 
   // --- 3. Extended epoch credits (batched getMultipleAccounts) ------------
@@ -389,15 +392,13 @@ async function main() {
   const perEpochNetwork = {}; // epoch -> { total, count }
   let netCreditTotal = 0, netCreditCount = 0;
   for (const v of validators) {
-    const hist = creditsByVote[v.votePubkey] || [];
-    if (hist.length < 2) continue;
     let vTotal = 0, vCount = 0;
-    for (let i = 1; i < Math.min(hist.length, CREDIT_EPOCHS + 1); i++) {
-      const entry = hist[hist.length - 1 - i];
-      if (!entry || entry.length < 3) continue;
-      const earned = entry[1] - entry[2];
+    // The yardstick is what a voting validator earns, so epochs somebody missed are left out here:
+    // one validator's outage must not lift everybody else's percentage.
+    for (const { epoch, earned, voted } of completedCredits(creditsByVote[v.votePubkey] || [], currentEpoch)) {
+      if (!voted) continue;
       vTotal += earned; vCount++;
-      const pe = perEpochNetwork[entry[0]] || (perEpochNetwork[entry[0]] = { total: 0, count: 0 });
+      const pe = perEpochNetwork[epoch] || (perEpochNetwork[epoch] = { total: 0, count: 0 });
       pe.total += earned; pe.count++;
     }
     if (vCount > 0 && !v.delinquent) {
@@ -415,22 +416,18 @@ async function main() {
   for (const v of validators) {
     const key = v.votePubkey;
     const hist = creditsByVote[key] || [];
+    const completed = completedCredits(hist, currentEpoch);
     const components = {};
     const flags = [];
 
     // ---- Vote efficiency (30%) ----
     let effScore = 85, effDetails = 'Building history...';
-    if (hist.length >= 2 && networkAverageCredits) {
-      let total = 0, count = 0;
-      for (let i = 1; i < Math.min(hist.length, CREDIT_EPOCHS + 1); i++) {
-        const entry = hist[hist.length - 1 - i];
-        if (entry && entry.length >= 3) { total += entry[1] - entry[2]; count++; }
-      }
-      if (count > 0) {
-        const pct = ((total / count) / networkAverageCredits) * 100;
-        effScore = scoreVoteEfficiency(pct);
-        effDetails = `${pct.toFixed(1)}% of network avg (${count} epochs)`;
-      }
+    if (completed.length && networkAverageCredits) {
+      const total = completed.reduce((a, e) => a + e.earned, 0);
+      const pct = ((total / completed.length) / networkAverageCredits) * 100;
+      const missed = completed.filter(e => !e.voted).length;
+      effScore = scoreVoteEfficiency(pct);
+      effDetails = `${pct.toFixed(1)}% of network avg (${completed.length} epochs${missed ? `, ${missed} without votes` : ''})`;
     }
     components.voteEfficiency = { label: 'Vote Efficiency', score: effScore, weight: 0.30, details: effDetails };
 
@@ -490,21 +487,14 @@ async function main() {
 
     // ---- Consistency (10%) ----
     let consScore = 85, consDetails = 'Building history...';
-    if (hist.length >= 4) {
-      const credits = [];
-      for (let i = 1; i < Math.min(hist.length, CREDIT_EPOCHS + 1); i++) {
-        const entry = hist[hist.length - 1 - i];
-        if (entry && entry.length >= 3) credits.push(entry[1] - entry[2]);
-      }
-      if (credits.length >= 3) {
-        const avg = credits.reduce((a, b) => a + b, 0) / credits.length;
-        const variance = credits.reduce((a, c) => a + (c - avg) ** 2, 0) / credits.length;
-        const cv = avg > 0 ? (Math.sqrt(variance) / avg) * 100 : 0;
-        consScore = scoreConsistency(cv);
-        consDetails = `CV ${cv.toFixed(2)}% over ${credits.length} epochs`;
-      } else {
-        consDetails = 'Need 3+ epochs';
-      }
+    if (completed.length >= 3) {
+      const credits = completed.map(e => e.earned);
+      const avg = credits.reduce((a, b) => a + b, 0) / credits.length;
+      const variance = credits.reduce((a, c) => a + (c - avg) ** 2, 0) / credits.length;
+      // No credits at all is not "perfectly consistent": lowest score.
+      const cv = avg > 0 ? (Math.sqrt(variance) / avg) * 100 : Infinity;
+      consScore = scoreConsistency(cv);
+      consDetails = avg > 0 ? `CV ${cv.toFixed(2)}% over ${credits.length} epochs` : `No credits in the last ${credits.length} epochs`;
     }
     components.consistency = { label: 'Consistency', score: consScore, weight: 0.10, details: consDetails };
 

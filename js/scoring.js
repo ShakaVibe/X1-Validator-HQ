@@ -213,24 +213,16 @@
       
       const voteAccount = validator.voteAccount || validator.votePubkey;
       const epochCreditsHistory = validator.epochCreditsHistory || validator.epochCredits || [];
+      // Last 7 completed epochs by number, a missed one as 0 (core.js)
+      const completed = completedEpochCredits(epochCreditsHistory, networkEpochNow());
       
       // ==========================================
       // 1. VOTE EFFICIENCY (30%) - Absolute scoring
       // Credits earned vs network average
       // ==========================================
-      if (epochCreditsHistory.length >= 2 && window.networkAverageCredits) {
-        let totalCredits = 0;
-        let epochCount = 0;
-        
-        // Skip current epoch, use last 7 completed
-        for (let i = 1; i < Math.min(epochCreditsHistory.length, 8); i++) {
-          const entry = epochCreditsHistory[epochCreditsHistory.length - 1 - i];
-          if (entry && entry.length >= 3) {
-            const earned = entry[1] - entry[2];
-            totalCredits += earned;
-            epochCount++;
-          }
-        }
+      if (completed.length >= 1 && window.networkAverageCredits) {
+        const totalCredits = completed.reduce((sum, e) => sum + e.earned, 0);
+        const epochCount = completed.length;
         
         if (epochCount > 0) {
           const avgCredits = totalCredits / epochCount;
@@ -306,17 +298,8 @@
       // 3. CONSISTENCY (20%) - Coefficient of Variation
       // Lower variance in credits over 7 epochs = better
       // ==========================================
-      if (epochCreditsHistory.length >= 4) {
-        const creditsPerEpoch = [];
-        
-        // Skip current epoch, use last 7 completed
-        for (let i = 1; i < Math.min(epochCreditsHistory.length, 8); i++) {
-          const entry = epochCreditsHistory[epochCreditsHistory.length - 1 - i];
-          if (entry && entry.length >= 3) {
-            const earned = entry[1] - entry[2];
-            creditsPerEpoch.push(earned);
-          }
-        }
+      if (completed.length >= 3) {
+        const creditsPerEpoch = completed.map(e => e.earned);
         
         if (creditsPerEpoch.length >= 3) {
           const avg = creditsPerEpoch.reduce((sum, c) => sum + c, 0) / creditsPerEpoch.length;
@@ -330,7 +313,8 @@
           const stdDev = Math.sqrt(variance);
           
           // Coefficient of variation (CV) - normalized measure of dispersion
-          const cv = avg > 0 ? (stdDev / avg) * 100 : 0;
+          // No credits at all is not "perfectly consistent": worst tier.
+          const cv = avg > 0 ? (stdDev / avg) * 100 : Infinity;
           
           // Absolute scoring: CV of 0% = 100, CV of 1% = 92, CV of 5% = 60
           let score;
@@ -346,7 +330,7 @@
           else score = 15;
           
           breakdown.consistency.score = score;
-          breakdown.consistency.details = `CV: ${cv.toFixed(2)}% over ${creditsPerEpoch.length} epochs`;
+          breakdown.consistency.details = avg > 0 ? `CV: ${cv.toFixed(2)}% over ${creditsPerEpoch.length} epochs` : `No credits in the last ${creditsPerEpoch.length} epochs`;
         } else {
           breakdown.consistency.details = 'Need 3+ epochs';
         }
@@ -432,16 +416,11 @@
       }
       
       // Reliable performance check (+50) - all epochs at 80%+ of network average
-      if (epochCreditsHistory.length >= 3 && window.networkEpochCredits) {
+      if (completed.length >= 2 && window.networkEpochCredits) {
         let allGood = true;
         let checkedEpochs = 0;
         
-        for (let i = 1; i < Math.min(epochCreditsHistory.length, 8); i++) {
-          const entry = epochCreditsHistory[epochCreditsHistory.length - 1 - i];
-          if (!entry || entry.length < 3) continue;
-          
-          const epoch = entry[0];
-          const creditsEarned = entry[1] - entry[2];
+        for (const { epoch, earned: creditsEarned } of completed) {
           const networkAvg = window.networkEpochCredits[epoch];
           
           if (networkAvg && networkAvg > 0) {
@@ -713,11 +692,16 @@
       
       // Also calculate per-epoch network averages for uptime detection
       const epochCreditsMap = {}; // { epoch: { total: 0, count: 0 } }
+
+      // Entries are picked by epoch number: a validator that stopped weeks ago still has a "latest"
+      // entry, but not one for this epoch or the last one. (Epoch unknown: by position, as before.)
+      const nowEpoch = networkEpochNow();
+      const isEpoch = (entry, ep) => nowEpoch === null || Number(entry[0]) === ep;
       
       allValidators.forEach(v => {
         if (v.epochCredits && v.epochCredits.length > 0) {
           const latest = v.epochCredits[v.epochCredits.length - 1];
-          if (latest && latest.length >= 3) {
+          if (latest && latest.length >= 3 && isEpoch(latest, nowEpoch)) {
             const earned = latest[1] - latest[2];
             totalCredits += earned;
             count++;
@@ -731,10 +715,10 @@
             }
           }
           
-          // Last completed epoch = second-to-last entry
+          // Last completed epoch = second-to-last entry of a validator that is voting
           if (v.epochCredits.length >= 2) {
             const lastCompleted = v.epochCredits[v.epochCredits.length - 2];
-            if (lastCompleted && lastCompleted.length >= 3) {
+            if (lastCompleted && lastCompleted.length >= 3 && isEpoch(lastCompleted, nowEpoch - 1)) {
               const fullEarned = lastCompleted[1] - lastCompleted[2];
               if (fullEarned > 0) {
                 totalFullEpochCredits += fullEarned;

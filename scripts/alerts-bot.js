@@ -36,6 +36,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const X1Version = require('../js/version.js');
 
 const DEFAULTS = {
   rpcUrl: 'https://rpc.mainnet.x1.xyz',
@@ -94,16 +95,8 @@ const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
 const fmtXnt = (lamports) => { const x = Number(lamports || 0) / DEFAULTS.lamports; return x.toLocaleString('en-US', { maximumFractionDigits: x < 1000 ? 2 : 0 }); };
 const pct = (n, d) => (d > 0 ? (100 * n / d) : 0).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function semver(v) {
-  const m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/);
-  return m ? [+m[1], +m[2], +m[3]] : null;
-}
-function cmpVer(a, b) {
-  const x = semver(a), y = semver(b);
-  if (!x || !y) return null;
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-  return 0;
-}
+// -1 / 0 / 1, or null when either is not a version (js/version.js, shared with the site)
+const cmpVer = (a, b) => X1Version.parse(a) && X1Version.parse(b) ? X1Version.compare(a, b) : null;
 function fmtDuration(ms) {
   const m = Math.max(0, Math.round(ms / 60000));
   if (m < 60) return `${m} min`;

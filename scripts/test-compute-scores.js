@@ -33,6 +33,16 @@ const validators = [
   { vote: 'Vote333', node: 'Node333', commission: 10, delinquent: true, lagSlots: 400, version: '2.0.0', creditsPct: 0.55, leader: 500, skipped: 200 },
   { vote: 'Vote444', node: 'Node444', commission: 5, delinquent: false, lagSlots: 2, version: '2.1.0', creditsPct: 0.99, leader: 800, skipped: 8 },
 ];
+// Stopped validators: they earned full credits until `lastEpoch` and have no entry since.
+// Vote555 has been offline for 74 epochs (like Dzik Two, offline since epoch 417 at epoch 491),
+// Vote666 missed the last 3 completed epochs. Vote777 votes, but missed one epoch in the middle.
+// Vote888 is 3 epochs old: the epochs before its first one must not count against it.
+validators.push(
+  { vote: 'Vote555', node: 'Node555', commission: 10, delinquent: true, lagSlots: 400, version: null, creditsPct: 1.0, leader: 0, skipped: 0, lastEpoch: CURRENT_EPOCH - 74 },
+  { vote: 'Vote666', node: 'Node666', commission: 10, delinquent: true, lagSlots: 400, version: '2.1.0', creditsPct: 1.0, leader: 0, skipped: 0, lastEpoch: CURRENT_EPOCH - 4 },
+  { vote: 'Vote777', node: 'Node777', commission: 10, delinquent: false, lagSlots: 2, version: '2.1.0', creditsPct: 1.0, leader: 1000, skipped: 2, missed: CURRENT_EPOCH - 3 },
+  { vote: 'Vote888', node: 'Node888', commission: 10, delinquent: false, lagSlots: 2, version: '2.1.0', creditsPct: 1.0, leader: 1000, skipped: 2, firstEpoch: CURRENT_EPOCH - 3 },
+);
 // Pad with normal validators so network averages are sane
 for (let i = 5; i <= 20; i++) {
   validators.push({ vote: `Vote${i}00`, node: `Node${i}00`, commission: 8, delinquent: false, lagSlots: 2, version: '2.1.0', creditsPct: 1.0, leader: 1000, skipped: 2 });
@@ -45,7 +55,9 @@ function epochCreditsFor(v) {
   const base = 400000;
   const out = [];
   let cum = 0;
-  for (let e = CURRENT_EPOCH - 10; e <= CURRENT_EPOCH; e++) {
+  const last = v.lastEpoch || CURRENT_EPOCH;
+  for (let e = v.firstEpoch || last - 10; e <= last; e++) {
+    if (e === v.missed) continue;
     const prev = cum;
     cum += Math.round(base * v.creditsPct);
     out.push({ epoch: e, credits: cum, previousCredits: prev });
@@ -82,7 +94,10 @@ function handleRpc(body) {
         return { current: cur, delinquent: del };
       }
       case 'getClusterNodes':
-        return validators.map(v => ({ pubkey: v.node, version: v.version }));
+        // Four nodes run a pre-release of the next version: never "latest". A suffixed build is.
+        return validators.map(v => ({ pubkey: v.node, version: v.version }))
+          .concat([1, 2, 3, 4].map(i => ({ pubkey: 'Rc' + i, version: '4.2.0-rc.1' })))
+          .concat(runNumber >= 2 ? [1, 2, 3].map(i => ({ pubkey: 'Sfx' + i, version: '4.2.1-x1.1' })) : []);
       case 'getMultipleAccounts': {
         const keys = params[0];
         return {
@@ -151,7 +166,7 @@ server.listen(18990, async () => {
     await runNode([script], env);
     let doc = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'scores.json'), 'utf8'));
 
-    check(doc.formulaVersion === 2.1, 'formulaVersion is 2.1');
+    check(doc.formulaVersion === 2.2, 'formulaVersion is 2.2');
     check(doc.validatorCount === validators.length, `all ${validators.length} validators scored`);
 
     const v1 = doc.validators['Vote111'];
@@ -171,12 +186,26 @@ server.listen(18990, async () => {
     check((doc.validators['Vote444'].flags || []).length === 0, 'no rug flag before commission change');
     const scoreBefore = doc.validators['Vote444'].score;
 
+    // Missed epochs are 0 credits, picked by epoch number
+    const eff = (k) => doc.validators[k].breakdown.voteEfficiency, cons = (k) => doc.validators[k].breakdown.consistency;
+    check(/^0\.0% of network avg \(7 epochs, 7 without votes\)$/.test(eff('Vote555').details) && eff('Vote555').score === 15, `offline for 74 epochs: 0 % efficiency (${eff('Vote555').details})`);
+    check(cons('Vote555').score === 15 && /No credits in the last 7 epochs/.test(cons('Vote555').details), `no credits at all is not "consistent" (${cons('Vote555').details})`);
+    check(doc.validators['Vote555'].score < 35, `offline for 74 epochs scores low (${doc.validators['Vote555'].score})`);
+    check(/3 without votes/.test(eff('Vote666').details) && parseFloat(eff('Vote666').details) > 55 && parseFloat(eff('Vote666').details) < 60, `3 of 7 epochs missed (${eff('Vote666').details})`);
+    check(/1 without votes/.test(eff('Vote777').details) && parseFloat(eff('Vote777').details) < 87, `one missed epoch counts as 0, not skipped (${eff('Vote777').details})`);
+    check(/\(3 epochs\)$/.test(eff('Vote888').details) && eff('Vote888').score > 90, `epochs before the first one on record do not count (${eff('Vote888').details})`);
+    check(/^10[0-3]\.\d% of network avg \(7 epochs\)$/.test(eff('Vote500').details), `everybody else is measured as before (${eff('Vote500').details})`);
+    // Versions
+    check(doc.latestVersion === '2.1.0', `four nodes on 4.2.0-rc.1 do not make it "latest" (${doc.latestVersion})`);
+    check(v1.breakdown.softwareVersion.score === 100 && v3.breakdown.softwareVersion.score < 100, 'current version 100, older one less');
+
     // ---- Run 2: Vote444 rugs commission 5% -> 40% ----
     runNumber = 2;
     await runNode([script], env);
     doc = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'scores.json'), 'utf8'));
 
     const v4 = doc.validators['Vote444'];
+    check(doc.latestVersion === '4.2.1', `three nodes on 4.2.1-x1.1 make 4.2.1 the latest (${doc.latestVersion})`);
     check(v4.flags.includes('commission_rug'), 'commission rug flagged after 5% -> 40% raise');
     check(v4.score <= scoreBefore - 10, `rug penalty applied (${scoreBefore} -> ${v4.score})`);
 

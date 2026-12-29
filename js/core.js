@@ -426,6 +426,25 @@
         asOfEpoch: Number(last[0])
       };
     }
+    // Vote credits earned in each of the last n COMPLETED epochs, picked by epoch NUMBER (newest
+    // first). A delinquent validator's newest entry is the epoch it stopped in, not the current one,
+    // so counting back from the end of the list scored it on its last good week for ever. An epoch
+    // without an entry after the first one on record is 0 credits; epochs before that are left out.
+    // Same rule: compute-scores.js, creditsRow in build-rewards-ledger.js. Without a current epoch
+    // the newest entry is taken as the current one.
+    function completedEpochCredits(epochCredits, currentEpoch, n = 7) {
+      const list = (epochCredits || []).filter(e => e && e.length >= 3);
+      if (!list.length) return [];
+      const cur = Number.isFinite(currentEpoch) ? currentEpoch : Number(list[list.length - 1][0]);
+      const first = Number(list[0][0]);
+      const byEpoch = new Map(list.map(e => [Number(e[0]), Number(e[1]) - Number(e[2])]));
+      const out = [];
+      for (let ep = cur - 1; ep >= cur - n && ep >= first; ep--) out.push({ epoch: ep, earned: byEpoch.get(ep) || 0 });
+      return out;
+    }
+    // The network's current epoch, or null before the first getEpochInfo.
+    function networkEpochNow() { return typeof liveEpochNumber === 'function' ? liveEpochNumber() : null; }
+
     // vote pubkey -> voteCreditsSummary, from the published scores file (stale
     // up to 48 h is fine: lifetime totals only grow). Null if unavailable.
     let _voteCreditsMapCache = null;
@@ -1626,20 +1645,10 @@
       return lamports / 1e9;
     }
 
-    // Compare semantic version strings (e.g., "2.2.18" vs "2.2.19")
-    function compareVersions(a, b) {
-      if (!a) return -1;
-      if (!b) return 1;
-      const partsA = a.split('.').map(n => parseInt(n) || 0);
-      const partsB = b.split('.').map(n => parseInt(n) || 0);
-      for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
-        const numA = partsA[i] || 0;
-        const numB = partsB[i] || 0;
-        if (numA < numB) return -1;
-        if (numA > numB) return 1;
-      }
-      return 0;
-    }
+    // Version strings: js/version.js (shared with the bots). A page whose index.html is still the
+    // cached one from before that file existed (GitHub Pages: 10 minutes) gets it from here.
+    if (typeof X1Version === 'undefined') document.write('<script src="js/version.js"><\/script>');
+    function compareVersions(a, b) { return X1Version.compare(a, b); }
 
     // Check if a version is outdated compared to the latest
     function isVersionOutdated(version) {
@@ -1647,23 +1656,20 @@
       return compareVersions(version, window.latestValidatorVersion) < 0;
     }
 
-    // Highest semver run by >= MIN_NODES gossip nodes (ignores one-off test
-    // builds). `serverHint` is scores.json's latestVersion, computed the same
+    // Highest final version run by >= MIN_NODES gossip nodes (ignores one-off test
+    // builds and pre-releases such as 4.2.0-rc.1). `serverHint` is scores.json's latestVersion, computed the same
     // way an hour ago on the Action — use it if it is newer than what this
     // browser can see (e.g. a partial getClusterNodes response).
     function computeLatestVersion(versionMap, serverHint) {
       const MIN_NODES = 3;
-      const counts = {};
-      Object.values(versionMap || {}).forEach(v => {
-        if (v && /^\d+\.\d+\.\d+$/.test(v)) counts[v] = (counts[v] || 0) + 1;
-      });
-      let latest = null;
-      for (const [ver, n] of Object.entries(counts)) {
-        if (n >= MIN_NODES && (!latest || compareVersions(ver, latest) > 0)) latest = ver;
-      }
-      if (serverHint && /^\d+\.\d+\.\d+$/.test(serverHint) && (!latest || compareVersions(serverHint, latest) > 0)) latest = serverHint;
-      // Last resort: the most common version among peers.
+      const versions = Object.values(versionMap || {});
+      let latest = X1Version.latest(versions, MIN_NODES);
+      const hint = X1Version.parse(serverHint);
+      if (hint && !hint.pre && (!latest || compareVersions(hint.base, latest) > 0)) latest = hint.base;
+      // Last resort: the most common (final) version among peers.
       if (!latest) {
+        const counts = {};
+        versions.forEach(v => { const p = X1Version.parse(v); if (p && !p.pre) counts[p.base] = (counts[p.base] || 0) + 1; });
         const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
         latest = top ? top[0] : null;
       }
@@ -1693,16 +1699,18 @@
         stakePct: totalStake ? (r.stake / totalStake) * 100 : 0,
         behind: r.version !== 'unknown' && latest ? compareVersions(r.version, latest) < 0 : null,
         ahead:  r.version !== 'unknown' && latest ? compareVersions(r.version, latest) > 0 : null,
+        isLatest: r.version !== 'unknown' && !!latest && compareVersions(r.version, latest) === 0,
       })).sort((a, b) => b.stake - a.stake || b.validators - a.validators);
-      const onLatest = rows.find(r => r.version === latest);
+      // Several rows can be on the latest version (4.2.1 and a suffixed build of it).
+      const onLatest = rows.filter(r => r.isLatest);
       return {
         latest,
         generatedAt: Date.now(),
         totalStake,
         totalValidators: (validators || []).length,
         totalNodes: (clusterNodes || []).length,
-        latestStakePct: onLatest ? onLatest.stakePct : 0,
-        latestValidators: onLatest ? onLatest.validators : 0,
+        latestStakePct: onLatest.reduce((s, r) => s + r.stakePct, 0),
+        latestValidators: onLatest.reduce((s, r) => s + r.validators, 0),
         behindValidators: rows.filter(r => r.behind).reduce((s, r) => s + r.validators, 0),
         behindStakePct: rows.filter(r => r.behind).reduce((s, r) => s + r.stakePct, 0),
         rows,
@@ -1718,10 +1726,10 @@
       const shown = vs.rows.filter(r => r.stakePct >= 0.05 || r.validators >= 3).slice(0, 7);
       const other = vs.rows.filter(r => !shown.includes(r));
       const otherStake = other.reduce((s, r) => s + r.stakePct, 0), otherVals = other.reduce((s, r) => s + r.validators, 0);
-      const colorFor = (r, i) => r.version === vs.latest ? 'var(--success)' : (r.ahead ? '#a78bfa' : (r.version === 'unknown' ? '#94a3b8' : palette[Math.min(i + 2, palette.length - 1)]));
+      const colorFor = (r, i) => r.isLatest ? 'var(--success)' : (r.ahead ? '#a78bfa' : (r.version === 'unknown' ? '#94a3b8' : palette[Math.min(i + 2, palette.length - 1)]));
       const segs = shown.map((r, i) => `<div class="ver-seg" style="width:${Math.max(r.stakePct, 0.4)}%;background:${colorFor(r, i)}" title="v${escHtml(r.version)} · ${r.validators} validators · ${r.stakePct.toFixed(1)}% of stake"></div>`).join('')
         + (otherVals ? `<div class="ver-seg" style="width:${Math.max(otherStake, 0.4)}%;background:#475569" title="${otherVals} others · ${otherStake.toFixed(1)}% of stake"></div>` : '');
-      const legend = shown.map((r, i) => `<span class="ver-leg"><i style="background:${colorFor(r, i)}"></i>v${escHtml(r.version)}${r.version === vs.latest ? ' <b>latest</b>' : (r.ahead ? ' <em>pre-release</em>' : '')} <span class="ver-leg-n">${r.validators} · ${r.stakePct.toFixed(1)}%</span></span>`).join('')
+      const legend = shown.map((r, i) => `<span class="ver-leg"><i style="background:${colorFor(r, i)}"></i>v${escHtml(r.version)}${r.isLatest ? ' <b>latest</b>' : (r.ahead ? ' <em>pre-release</em>' : '')} <span class="ver-leg-n">${r.validators} · ${r.stakePct.toFixed(1)}%</span></span>`).join('')
         + (otherVals ? `<span class="ver-leg"><i style="background:#475569"></i>${other.length} other${other.length === 1 ? '' : 's'} <span class="ver-leg-n">${otherVals} · ${otherStake.toFixed(1)}%</span></span>` : '');
       const minDeleg = (window.delegationConfig && window.delegationConfig.minValidatorVersion) || null;
       el.innerHTML = `
@@ -1756,8 +1764,9 @@
       }
       
       // Calculate how many minor versions behind
-      const currentParts = version.split('.').map(n => parseInt(n) || 0);
-      const latestParts = window.latestValidatorVersion.split('.').map(n => parseInt(n) || 0);
+      const cur = X1Version.parse(version), top = X1Version.parse(window.latestValidatorVersion);
+      const currentParts = cur ? [cur.major, cur.minor] : [0, 0];
+      const latestParts = top ? [top.major, top.minor] : [0, 0];
       
       // Major version difference is critical
       if (currentParts[0] < latestParts[0]) {
@@ -2336,6 +2345,7 @@
           ? (() => { const m = typeof getVoteCreditsMap === 'function' ? getVoteCreditsMap() : null; const s = m && m.get(voteAccount); return s ? s.lifetime : null; })()
           : (epochCreditsHistory.length > 0 ? epochCreditsHistory[epochCreditsHistory.length - 1][1] : 0),
         epochCreditsHistory: epochCreditsHistory,
+        creditsAsOfEpoch: networkEpochNow(),   // the epoch the credits were read in (pace badge)
         skipRate: skipRate,
         // snapshot mode: the published 7-epoch skip history (data/scores.json), or null
         skipRateHistory: snapshot ? publishedSkipHistory(validator.nodePubkey) : skipRateHistory,

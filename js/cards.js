@@ -156,8 +156,14 @@
       // Not in snapshot mode: this epoch's credits are unknown there (the pace would read 0 %).
       if (!validator.fromSnapshot && window.networkFullEpochCredits && window.epochProgressRatio && credHistory.length >= 1) {
         const latestEntry = credHistory[credHistory.length - 1];
-        if (latestEntry && latestEntry.length >= 3) {
-          const epochEarned = latestEntry[1] - latestEntry[2];
+        // The newest entry is the current epoch only while the validator votes: one that stopped
+        // earlier has earned 0 this epoch. No badge when the credits were read in another epoch than
+        // the current one, or when a voting validator has no entry yet (the epoch just started).
+        const nowEpoch = networkEpochNow(), asOf = validator.creditsAsOfEpoch ?? nowEpoch;
+        const stopped = nowEpoch !== null && latestEntry && Number(latestEntry[0]) < nowEpoch;
+        const unknown = asOf !== nowEpoch || (stopped && !validator.isDelinquent && Number(latestEntry[0]) === nowEpoch - 1);
+        if (latestEntry && latestEntry.length >= 3 && !unknown) {
+          const epochEarned = stopped ? 0 : latestEntry[1] - latestEntry[2];
           const expectedSoFar = window.networkFullEpochCredits * window.epochProgressRatio;
           const paceScore = expectedSoFar > 0 ? (epochEarned / expectedSoFar) * 100 : null;
 

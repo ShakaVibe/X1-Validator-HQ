@@ -3033,7 +3033,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         // before reporting failure.
         btn.textContent = 'Confirming...';
         showMergeStakesMessage('Transaction sent! Waiting for confirmation...', 'info');
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showMergeStakesMessage });
         
         showMergeStakesMessage(`Stakes merged successfully! Signature: ${signature.slice(0, 20)}...`, 'success', signature);
         btn.textContent = 'Merge Complete!';
@@ -3051,22 +3051,12 @@ Please give me the diagnostic commands to run on my server so you can help me id
       } catch (e) {
         console.error('Merge stakes error:', e);
         
-        // A confirmation timeout is not proof of failure — the merge may still
-        // have landed. Flag it distinctly from a hard error.
-        const looksExpired = e.isUnconfirmedTimeout || (e.message && (
-          e.message.includes('block height exceeded') ||
-          e.message.includes('expired') ||
-          e.message.includes('TransactionExpired')
-        ));
-        
         if (e.message?.includes('User rejected') || e.message?.includes('cancelled')) {
           showMergeStakesMessage('Transaction cancelled by user.', 'error');
         } else if (e.message?.includes('Plugin Closed')) {
           showMergeStakesMessage('Wallet closed unexpectedly. Please try again.', 'error');
-        } else if (looksExpired) {
-          showMergeStakesMessage('Could not confirm in time. The merge may still have gone through — please check your stake accounts before retrying.', 'error');
         } else {
-          showMergeStakesMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showMergeStakesMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
         
         btn.disabled = false;
@@ -3285,7 +3275,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         // this reported success the instant the tx was sent).
         btn.textContent = 'Confirming...';
         showSplitStakeMessage('Transaction sent! Waiting for confirmation...', 'info');
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showSplitStakeMessage });
         
         showSplitStakeMessage(`Stake split successfully! New account: ${shortenAddress(newStakeKeypair.publicKey.toString())}`, 'success', signature);
         btn.textContent = 'Split Complete!';
@@ -3303,22 +3293,12 @@ Please give me the diagnostic commands to run on my server so you can help me id
       } catch (e) {
         console.error('Split stake error:', e);
         
-        // A confirmation timeout is not proof of failure — the split may still
-        // have landed.
-        const looksExpired = e.isUnconfirmedTimeout || (e.message && (
-          e.message.includes('block height exceeded') ||
-          e.message.includes('expired') ||
-          e.message.includes('TransactionExpired')
-        ));
-        
         if (e.message?.includes('User rejected') || e.message?.includes('cancelled')) {
           showSplitStakeMessage('Transaction cancelled by user.', 'error');
         } else if (e.message?.includes('Plugin Closed')) {
           showSplitStakeMessage('Wallet closed unexpectedly. Please try again.', 'error');
-        } else if (looksExpired) {
-          showSplitStakeMessage('Could not confirm in time. The split may still have gone through — please check your stake accounts before retrying.', 'error');
         } else {
-          showSplitStakeMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showSplitStakeMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
         
         btn.disabled = false;
@@ -3444,7 +3424,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         btn.textContent = 'Confirming...';
         showUndelegateMessage('Transaction sent! Waiting for confirmation...', 'info');
         
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showUndelegateMessage });
         
         btn.textContent = 'Success!';
         btn.onclick = closeUndelegateStakeModal;
@@ -3475,7 +3455,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         } else if (e.message?.includes('already deactivated')) {
           showUndelegateMessage('This stake is already deactivated.', 'error');
         } else {
-          showUndelegateMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showUndelegateMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
         
         btn.disabled = false;
@@ -3843,7 +3823,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         btn.textContent = 'Confirming...';
         showRedelegateMessage('Transaction sent! Waiting for confirmation...', 'info');
         
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showRedelegateMessage });
         
         btn.textContent = 'Success!';
         btn.onclick = closeRedelegateStakeModal;
@@ -3864,7 +3844,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         if (e.message?.includes('User rejected') || e.message?.includes('cancelled')) {
           showRedelegateMessage('Transaction cancelled by user.', 'error');
         } else {
-          showRedelegateMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showRedelegateMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
         
         btn.disabled = false;
@@ -4172,7 +4152,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         btn.textContent = 'Confirming...';
         showWithdrawStakeMessage('Transaction sent! Waiting for confirmation...', 'info');
         
-        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+        await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showWithdrawStakeMessage });
         
         btn.textContent = 'Success!';
         btn.onclick = closeWithdrawStakeModal;
@@ -4210,7 +4190,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         } else if (e.message?.includes('insufficient')) {
           showWithdrawStakeMessage('Insufficient balance for this withdrawal.', 'error');
         } else {
-          showWithdrawStakeMessage(`Error: ${e.message || 'Transaction failed'}`, 'error');
+          showWithdrawStakeMessage(`Error: ${e.message || 'Transaction failed'}`, 'error', e.signature);
         }
         
         btn.disabled = false;
@@ -4481,7 +4461,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
           showSendMessage('Transaction sent! Waiting for confirmation...', 'info');
           
           // Wait for confirmation
-          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, 'confirmed');
+          await confirmWithFallback(connection, signature, blockhash, lastValidBlockHeight, { btn, show: showSendMessage });
           
           btn.textContent = 'Success!';
           btn.onclick = closeSendXntModal;
@@ -4511,7 +4491,7 @@ Please give me the diagnostic commands to run on my server so you can help me id
         } else if (e.message && e.message.includes('Plugin Closed')) {
           showSendMessage('Wallet closed unexpectedly. Please try again.', 'error');
         } else {
-          showSendMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error');
+          showSendMessage(`Transaction failed: ${e.message || 'Unknown error'}`, 'error', e.signature);
         }
       }
     }

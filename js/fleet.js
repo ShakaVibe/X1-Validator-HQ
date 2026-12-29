@@ -41,16 +41,8 @@
       const num = (n, d) => (typeof formatNumber === 'function') ? formatNumber(n, d == null ? 0 : d) : String(n);
       const pct = (n, d) => (n == null || !isFinite(n)) ? '—' : Number(n).toFixed(d == null ? 2 : d) + '%';
 
-      function semverParts(v) {
-        const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || ''));
-        return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
-      }
-      function semverGte(a, b) {
-        const x = semverParts(a), y = semverParts(b);
-        if (!x || !y) return null;
-        for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; }
-        return true;
-      }
+      // js/version.js; null when either is not a version
+      const semverGte = (a, b) => X1Version.parse(a) && X1Version.parse(b) ? X1Version.compare(a, b) >= 0 : null;
 
       // ── Last completed epoch's reward (vote + self-stake) from the ledger ──
       function lastEpochFromLedger(v) {
