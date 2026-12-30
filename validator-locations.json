@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-30T20:03:24.504Z",
+  "lastUpdated": "2026-12-30T22:03:19.824Z",
   "totalNodes": 305,
   "totalLocations": 296,
   "locations": {
@@ -905,13 +905,6 @@
       "city": "Montreal",
       "lat": 45.5029,
       "lon": -73.5723
-    },
-    "213.133.99.203": {
-      "country": "Germany",
-      "countryCode": "DE",
-      "city": "Nuremberg",
-      "lat": 49.4527,
-      "lon": 11.0783
     },
     "51.79.96.29": {
       "country": "Canada",
@@ -2074,20 +2067,19 @@
       "city": "Secaucus",
       "lat": 40.7862,
       "lon": -74.0743
+    },
+    "65.19.133.230": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Atherton",
+      "lat": 37.4595,
+      "lon": -122.196
     }
   },
   "countries": {
     "US": {
       "name": "United States",
-      "count": 125
-    },
-    "CA": {
-      "name": "Canada",
-      "count": 14
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+      "count": 126
     },
     "PL": {
       "name": "Poland",
@@ -2101,21 +2093,29 @@
       "name": "France",
       "count": 20
     },
+    "CA": {
+      "name": "Canada",
+      "count": 14
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
+    },
     "DE": {
       "name": "Germany",
-      "count": 24
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
+      "count": 23
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
