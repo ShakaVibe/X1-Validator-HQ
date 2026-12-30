@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-30T12:03:34.909Z",
+  "lastUpdated": "2026-12-30T14:03:32.704Z",
   "totalNodes": 305,
   "totalLocations": 296,
   "locations": {
@@ -2061,61 +2061,61 @@
       "lat": 40.8854,
       "lon": -73.9524
     },
-    "205.209.102.138": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Englewood Cliffs",
-      "lat": 40.8854,
-      "lon": -73.9524
-    },
     "104.250.143.66": {
       "country": "United States",
       "countryCode": "US",
       "city": "Pleasant View",
       "lat": 41.3072,
       "lon": -111.992
+    },
+    "209.159.154.102": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Secaucus",
+      "lat": 40.7862,
+      "lon": -74.0743
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 20
-    },
     "US": {
       "name": "United States",
       "count": 125
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     },
     "CA": {
       "name": "Canada",
       "count": 14
     },
-    "FI": {
-      "name": "Finland",
-      "count": 51
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 24
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "PL": {
       "name": "Poland",
       "count": 45
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+    "FI": {
+      "name": "Finland",
+      "count": 51
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "FR": {
+      "name": "France",
+      "count": 20
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 24
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
