@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-31T08:03:16.784Z",
+  "lastUpdated": "2026-12-31T09:37:07.238Z",
   "totalNodes": 305,
   "totalLocations": 296,
   "locations": {
@@ -674,13 +674,6 @@
       "city": "Warsaw",
       "lat": 52.1783,
       "lon": 21.0602
-    },
-    "37.187.249.141": {
-      "country": "France",
-      "countryCode": "FR",
-      "city": "Roubaix",
-      "lat": 50.6924,
-      "lon": 3.20113
     },
     "174.138.190.14": {
       "country": "United States",
@@ -2074,28 +2067,43 @@
       "city": "Secaucus",
       "lat": 40.7824,
       "lon": -74.0711
+    },
+    "145.239.1.85": {
+      "country": "Germany",
+      "countryCode": "DE",
+      "city": "Frankfurt am Main",
+      "lat": 50.1162,
+      "lon": 8.6693
     }
   },
   "countries": {
+    "FR": {
+      "name": "France",
+      "count": 19
+    },
     "US": {
       "name": "United States",
       "count": 126
     },
-    "PL": {
-      "name": "Poland",
-      "count": 45
+    "KE": {
+      "name": "Kenya",
+      "count": 7
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 14
     },
     "FI": {
       "name": "Finland",
       "count": 51
     },
-    "FR": {
-      "name": "France",
-      "count": 20
+    "DE": {
+      "name": "Germany",
+      "count": 24
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
+    "PL": {
+      "name": "Poland",
+      "count": 45
     },
     "NL": {
       "name": "The Netherlands",
@@ -2105,17 +2113,9 @@
       "name": "Sweden",
       "count": 4
     },
-    "DE": {
-      "name": "Germany",
-      "count": 23
-    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     }
   }
 }
