@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2026-12-31T12:03:15.362Z",
-  "totalNodes": 305,
-  "totalLocations": 296,
+  "lastUpdated": "2026-12-31T14:03:10.554Z",
+  "totalNodes": 304,
+  "totalLocations": 295,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -303,13 +303,6 @@
       "city": "Englewood Cliffs",
       "lat": 40.8854,
       "lon": -73.9524
-    },
-    "37.187.249.84": {
-      "country": "France",
-      "countryCode": "FR",
-      "city": "Roubaix",
-      "lat": 50.6924,
-      "lon": 3.20113
     },
     "162.216.112.86": {
       "country": "United States",
@@ -2047,13 +2040,6 @@
       "lat": 41.3072,
       "lon": -111.992
     },
-    "209.159.154.102": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Secaucus",
-      "lat": 40.7862,
-      "lon": -74.0743
-    },
     "65.19.133.230": {
       "country": "United States",
       "countryCode": "US",
@@ -2074,28 +2060,43 @@
       "city": "Frankfurt am Main",
       "lat": 50.1162,
       "lon": 8.6693
+    },
+    "37.187.249.141": {
+      "country": "France",
+      "countryCode": "FR",
+      "city": "Roubaix",
+      "lat": 50.6924,
+      "lon": 3.20113
     }
   },
   "countries": {
+    "FR": {
+      "name": "France",
+      "count": 19
+    },
     "US": {
       "name": "United States",
-      "count": 126
+      "count": 125
     },
-    "PL": {
-      "name": "Poland",
-      "count": 45
+    "KE": {
+      "name": "Kenya",
+      "count": 7
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 14
     },
     "FI": {
       "name": "Finland",
       "count": 51
     },
-    "FR": {
-      "name": "France",
-      "count": 19
+    "DE": {
+      "name": "Germany",
+      "count": 24
     },
-    "CA": {
-      "name": "Canada",
-      "count": 14
+    "PL": {
+      "name": "Poland",
+      "count": 45
     },
     "NL": {
       "name": "The Netherlands",
@@ -2105,17 +2106,9 @@
       "name": "Sweden",
       "count": 4
     },
-    "DE": {
-      "name": "Germany",
-      "count": 24
-    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     }
   }
 }
