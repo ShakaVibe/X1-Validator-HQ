@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-31T04:03:18.690Z",
+  "lastUpdated": "2026-12-31T06:03:17.634Z",
   "totalNodes": 305,
   "totalLocations": 296,
   "locations": {
@@ -1438,13 +1438,6 @@
       "lat": 40.7862,
       "lon": -74.0743
     },
-    "205.209.110.222": {
-      "country": "United States",
-      "countryCode": "US",
-      "city": "Englewood Cliffs",
-      "lat": 40.8854,
-      "lon": -73.9524
-    },
     "69.169.101.197": {
       "country": "United States",
       "countryCode": "US",
@@ -2074,48 +2067,55 @@
       "city": "Atherton",
       "lat": 37.4595,
       "lon": -122.196
+    },
+    "69.169.101.201": {
+      "country": "United States",
+      "countryCode": "US",
+      "city": "Secaucus",
+      "lat": 40.7824,
+      "lon": -74.0711
     }
   },
   "countries": {
-    "FR": {
-      "name": "France",
-      "count": 20
-    },
     "US": {
       "name": "United States",
       "count": 126
-    },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
     },
     "CA": {
       "name": "Canada",
       "count": 14
     },
-    "FI": {
-      "name": "Finland",
-      "count": 51
-    },
-    "DE": {
-      "name": "Germany",
-      "count": 23
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
     },
     "PL": {
       "name": "Poland",
       "count": 45
     },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
+    "FI": {
+      "name": "Finland",
+      "count": 51
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "FR": {
+      "name": "France",
+      "count": 20
+    },
+    "DE": {
+      "name": "Germany",
+      "count": 23
+    },
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     },
     "GB": {
       "name": "United Kingdom",
       "count": 3
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     }
   }
 }
