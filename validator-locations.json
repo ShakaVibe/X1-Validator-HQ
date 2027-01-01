@@ -1,7 +1,7 @@
 {
-  "lastUpdated": "2027-01-01T22:03:11.926Z",
-  "totalNodes": 299,
-  "totalLocations": 290,
+  "lastUpdated": "2027-01-01T23:52:39.904Z",
+  "totalNodes": 298,
+  "totalLocations": 289,
   "locations": {
     "135.181.139.140": {
       "country": "Finland",
@@ -730,13 +730,6 @@
       "city": "Secaucus",
       "lat": 40.7862,
       "lon": -74.0743
-    },
-    "37.187.143.41": {
-      "country": "France",
-      "countryCode": "FR",
-      "city": "Roubaix",
-      "lat": 50.6924,
-      "lon": 3.20113
     },
     "65.19.133.227": {
       "country": "United States",
@@ -2039,14 +2032,6 @@
       "name": "United States",
       "count": 125
     },
-    "CA": {
-      "name": "Canada",
-      "count": 12
-    },
-    "NL": {
-      "name": "The Netherlands",
-      "count": 12
-    },
     "PL": {
       "name": "Poland",
       "count": 44
@@ -2057,23 +2042,31 @@
     },
     "FR": {
       "name": "France",
-      "count": 17
+      "count": 16
+    },
+    "CA": {
+      "name": "Canada",
+      "count": 12
+    },
+    "NL": {
+      "name": "The Netherlands",
+      "count": 12
+    },
+    "SE": {
+      "name": "Sweden",
+      "count": 4
     },
     "DE": {
       "name": "Germany",
       "count": 24
     },
-    "KE": {
-      "name": "Kenya",
-      "count": 7
-    },
     "GB": {
       "name": "United Kingdom",
       "count": 3
     },
-    "SE": {
-      "name": "Sweden",
-      "count": 4
+    "KE": {
+      "name": "Kenya",
+      "count": 7
     }
   }
 }
